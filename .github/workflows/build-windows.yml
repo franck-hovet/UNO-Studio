@@ -1,3 +1,4 @@
+
 name: Build UNO Studio for Windows
 
 on:
@@ -28,15 +29,26 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install PySide6==6.12.1 pyserial==3.5 pyinstaller==6.22.3
 
-      - name: Compiler UNO Studio
+      - name: Compiler la version portable
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --onedir --name UNO_Studio --hidden-import serial.tools.list_ports V29_main.py
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name UNO_Studio --hidden-import serial.tools.list_ports --distpath dist/portable --workpath build/portable --specpath build/portable V29_main.py
 
-      - name: Publier le resultat
+      - name: Compiler la version EXE unique
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --name UNO_Studio_Standalone --hidden-import serial.tools.list_ports --distpath dist/standalone --workpath build/standalone --specpath build/standalone V29_main.py
+
+      - name: Publier la version portable
         uses: actions/upload-artifact@v7
         with:
-          name: UNO-Studio-V29-Windows
-          path: dist/UNO_Studio/
+          name: UNO_Studio_Portable
+          path: dist/portable/UNO_Studio/
           if-no-files-found: error
           retention-days: 14
 
+      - name: Publier la version EXE unique
+        uses: actions/upload-artifact@v7
+        with:
+          name: UNO_Studio_Standalone
+          path: dist/standalone/UNO_Studio_Standalone.exe
+          if-no-files-found: error
+          retention-days: 14
