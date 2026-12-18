@@ -31,11 +31,11 @@ jobs:
 
       - name: Compiler la version portable
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --onedir --name UNO_Studio --hidden-import serial.tools.list_ports --distpath dist/portable --workpath build/portable --specpath build/portable V29_main.py
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name UNO_Studio --hidden-import serial.tools.list_ports --distpath dist/portable --workpath build/portable --specpath build/portable V33_main.py
 
       - name: Compiler la version EXE unique
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --onefile --name UNO_Studio_Standalone --hidden-import serial.tools.list_ports --distpath dist/standalone --workpath build/standalone --specpath build/standalone V29_main.py
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --name UNO_Studio_Standalone --hidden-import serial.tools.list_ports --distpath dist/standalone --workpath build/standalone --specpath build/standalone V33_main.py
 
       - name: Publier la version portable
         uses: actions/upload-artifact@v7
