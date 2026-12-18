@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "V29_main.py"
+      - "V33_main.py"
       - ".github/workflows/build-windows.yml"
 
 permissions:
