@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "description": "Point de configuration réservé à une passerelle locale ou distante pour Arduino CLI. Le site GitHub Pages seul ne peut pas lancer Arduino CLI sur le PC du visiteur.",
+  "bridgeUrl": "",
+  "enabled": false,
+  "compilePath": "/compile",
+  "uploadPath": "/upload",
+  "board": "arduino:avr:uno"
+}

@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "description": "Catalogue public des définitions de blocs intégrés. Les définitions locales enregistrées dans le navigateur prennent priorité sur les définitions publiées.",
+  "blocks": {}
+}

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "description": "Point de configuration réservé à une passerelle IA sécurisée. Ne jamais placer de clé API dans ce fichier public.",
+  "bridgeUrl": "",
+  "enabled": false,
+  "chatPath": "/chat",
+  "testPath": "/test"
+}
