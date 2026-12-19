@@ -1,1 +1,141 @@
-<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=web/index.html"><title>UNO Studio Web</title><a href="web/index.html">Ouvrir UNO Studio Web</a>
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070d18">
+  <meta name="description" content="UNO Studio V33 — environnement de programmation visuelle Arduino.">
+  <title>UNO Studio V33</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <nav class="file-tools" aria-label="Projet">
+        <button class="nav-tool" data-action="new"><span>📄</span><small>Nouveau</small></button>
+        <button class="nav-tool" data-action="open"><span>📂</span><small>Ouvrir</small></button>
+        <button class="nav-tool" data-action="save"><span>💾</span><small>Enregistrer</small></button>
+        <button class="nav-tool" data-action="undo"><span>↶</span><small>Annuler</small></button>
+        <button class="nav-tool" data-action="redo"><span>↷</span><small>Rétablir</small></button>
+        <i class="top-separator"></i>
+        <button class="nav-tool" data-action="libraries"><span>📚</span><small>Bibliothèques</small></button>
+        <button class="nav-tool" data-action="history"><span>🕘</span><small>Historique</small></button>
+        <button class="nav-tool" data-action="projects"><span>📁</span><small>Projets</small></button>
+        <button class="nav-tool" data-action="help"><span>❓</span><small>Aide</small></button>
+      </nav>
+      <div class="project-name-box">
+        <label for="projectName">Projet courant :</label>
+        <input id="projectName" value="Mon projet" aria-label="Nom du projet">
+      </div>
+      <div class="hardware-tools">
+        <label for="portSelect">Port :</label>
+        <select id="portSelect"><option value="">Aucun port détecté</option></select>
+        <button id="connectBtn" class="connect-btn">● Déconnecté</button>
+        <button class="action-btn compile-btn" data-action="compile">⚙ Compiler</button>
+        <button class="action-btn perso-btn" data-action="perso">⚡ PERSO</button>
+        <button class="action-btn upload-btn" data-action="upload">⬆ Téléverser</button>
+      </div>
+    </header>
+
+    <main class="workspace" id="workspace">
+      <aside class="left-panel panel" id="leftPanel">
+        <div class="panel-heading library-heading"><span>▤</span> BIBLIOTHÈQUE DE BLOCS</div>
+        <div class="library-search-wrap"><input id="librarySearch" type="search" placeholder="Rechercher un bloc…" autocomplete="off"></div>
+        <div id="libraryList" class="library-list"></div>
+        <div class="library-actions">
+          <button class="btn" data-action="create-custom">＋ Créer un bloc personnalisé</button>
+          <button class="btn icon-btn" title="Paramètres développeur" data-action="developer">⚙</button>
+        </div>
+      </aside>
+      <div class="column-resizer" id="leftResizer" role="separator" aria-label="Redimensionner la bibliothèque" aria-orientation="vertical"></div>
+
+      <section class="center-panel panel">
+        <div class="diagram-toolbar">
+          <div class="panel-heading"><span>⌗</span> ORGANIGRAMME</div>
+          <div class="diagram-actions">
+            <button id="selectModeBtn" class="btn active" title="Sélectionner / déplacer">Sélection</button>
+            <button class="btn" data-action="duplicate">⧉ Dupliquer</button>
+            <button class="btn danger-btn" data-action="delete">🗑 Supprimer</button>
+            <button class="btn" data-action="add-block">＋ Bloc</button>
+            <button class="btn" data-action="align">↔ Aligner</button>
+            <button class="btn" data-action="fit">⌕ Adapter</button>
+            <button class="btn compact-btn" data-action="toggle-right" title="Afficher / masquer le volet droit">◧</button>
+          </div>
+        </div>
+        <div class="canvas-frame" id="canvasFrame">
+          <div class="canvas-world" id="canvasWorld">
+            <svg id="wireLayer" class="wire-layer" width="2400" height="1500" viewBox="0 0 2400 1500" aria-label="Connexions entre les blocs"></svg>
+            <div id="nodesLayer" class="nodes-layer"></div>
+            <div id="selectionRect" class="selection-rect hidden"></div>
+          </div>
+          <div class="canvas-hint" id="canvasHint">Double-clique sur un bloc de la bibliothèque pour l'ajouter. Relie les blocs avec les connecteurs.</div>
+          <div class="canvas-zoom"><button data-action="zoom-out" title="Zoom arrière">−</button><span id="zoomLabel">100 %</span><button data-action="zoom-in" title="Zoom avant">＋</button></div>
+        </div>
+        <div class="vertical-resizer" id="centerResizer" role="separator" aria-label="Redimensionner le code généré" aria-orientation="horizontal"></div>
+        <div class="code-panel" id="codePanel">
+          <div class="code-heading">
+            <div class="panel-heading"><span>▣</span> CODE ARDUINO GÉNÉRÉ</div>
+            <button class="btn" data-action="copy-code">Copier le code</button>
+          </div>
+          <pre id="codeOutput" class="code-output" tabindex="0"><code></code></pre>
+        </div>
+      </section>
+      <div class="column-resizer" id="rightResizer" role="separator" aria-label="Redimensionner le volet droit" aria-orientation="vertical"></div>
+
+      <aside class="right-panel panel" id="rightPanel">
+        <section id="propertiesPage" class="right-page">
+          <div class="right-heading">
+            <button class="ai-switch" data-action="show-ai" title="Ouvrir l’assistant IA">✦</button>
+            <div class="panel-heading">⚙ PROPRIÉTÉS</div>
+          </div>
+          <div class="properties-box">
+            <div class="group-title" id="propertiesTitle">Aucun bloc sélectionné</div>
+            <div id="propertiesText" class="property-summary">Sélectionne un bloc ou une liaison dans l’organigramme.</div>
+            <button id="editSelectedBtn" class="btn full" data-action="edit-selected" disabled>🔧 Modifier</button>
+            <button id="deleteSelectedBtn" class="btn full danger-btn" data-action="delete-selected" disabled>🗑 Supprimer</button>
+          </div>
+          <div class="right-section-head"><span>🧩 BLOCS PERSONNALISÉS</span><button class="btn small-btn" data-action="manage-custom">Gérer</button></div>
+          <div id="customList" class="custom-list"></div>
+          <div class="right-section-head serial-title">⌁ MONITEUR SÉRIE</div>
+          <div class="serial-actions"><button class="btn" data-action="refresh-ports">Actualiser</button><button class="btn" data-action="serial-dialog">Moniteur série</button></div>
+          <pre id="serialPreview" class="serial-preview" aria-label="Aperçu du moniteur série"></pre>
+          <div class="serial-send"><input id="serialQuickInput" placeholder="Envoyer un message…"><button class="btn" data-action="serial-send">Envoyer</button></div>
+        </section>
+
+        <section id="aiPage" class="right-page ai-page hidden">
+          <div class="ai-header">
+            <button class="ai-switch" data-action="show-properties" title="Retour aux propriétés">ⓘ</button>
+            <div class="ai-heading-label">✦ ASSISTANT IA</div>
+            <button class="btn icon-btn" data-action="ai-settings" title="Paramètres de l’assistant IA">⚙</button>
+          </div>
+          <div id="aiProviders" class="ai-providers"></div>
+          <div class="ai-model-row"><span id="aiCurrentName">Aucune IA configurée</span><button class="btn small-btn" data-action="ai-model-menu">▾</button></div>
+          <div class="ai-chat-toolbar"><button class="btn small-btn" data-action="ai-history">🕘 Discussions</button><button class="btn small-btn" data-action="ai-new-chat">＋ Nouvelle discussion</button></div>
+          <div id="aiMessages" class="ai-messages">
+            <div class="ai-welcome"><div class="robot-mark">🤖</div><strong>Bonjour !</strong><p>Je suis l'assistant IA de UNO Studio. Configure une IA pour commencer une discussion.</p><button class="btn primary-btn" data-action="ai-settings">Configurer l’assistant IA</button></div>
+          </div>
+          <div id="aiContextBadge" class="context-badge">Contexte : bloc sélectionné</div>
+          <div class="ai-input-shell"><textarea id="aiInput" rows="3" placeholder="Écris ton message…"></textarea><div class="ai-input-footer"><button class="btn icon-btn" data-action="ai-attach" title="Joindre un fichier">＋</button><button class="btn" data-action="ai-voice" title="Entrée vocale">🎤</button><span class="input-spacer"></span><button class="send-btn" data-action="ai-send">➤</button></div></div>
+          <div class="ai-footnote">L'assistant utilise le contexte du projet selon les réglages sélectionnés.</div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="statusbar">
+      <span class="status-dot"></span><span id="statusText">Prêt.</span>
+      <span class="status-spacer"></span>
+      <span id="projectStatus">Projet : Mon projet</span>
+      <span id="aiStatus">IA : —</span>
+      <button class="status-settings" data-action="settings">⚙ Paramètres</button>
+    </footer>
+    <button class="floating-panel-toggle left" data-action="toggle-library" title="Afficher / masquer la bibliothèque">📚</button>
+    <button class="floating-panel-toggle right" data-action="toggle-right" title="Afficher / masquer le volet droit">◧</button>
+  </div>
+
+  <input id="projectFileInput" type="file" accept=".unostudio,.json,application/json" hidden>
+  <input id="aiAttachmentInput" type="file" multiple hidden>
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
