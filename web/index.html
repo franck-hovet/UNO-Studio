@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="UNO Studio Web — programmation Arduino visuelle par blocs.">
+  <title>UNO Studio Web</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark">U</div><div><div class="brand-name">UNO Studio <span>WEB</span></div><div class="brand-subtitle">Programmation Arduino visuelle</div></div></div>
+      <div class="project-name"><span class="status-dot"></span><span id="projectTitle">Mon premier projet</span><span class="demo-tag">DÉMO WEB</span></div>
+      <div class="top-actions">
+        <button class="icon-button" id="fullscreenBtn" title="Plein écran" aria-label="Plein écran">⛶</button>
+        <a class="github-link" href="https://github.com/franck-hovet/UNO-Studio" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+    </header>
+
+    <main class="main-layout">
+      <aside class="library-panel panel">
+        <div class="panel-heading"><div><div class="eyebrow">BIBLIOTHÈQUE</div><h2>Blocs Arduino</h2></div><span class="count-pill" id="blockCount">62</span></div>
+        <div class="search-wrap"><span>⌕</span><input id="searchBlocks" type="search" placeholder="Rechercher un bloc…" autocomplete="off"></div>
+        <div id="categoryList" class="category-list"></div>
+        <div class="library-foot"><span class="keyboard-hint">Double-cliquez sur un bloc pour l'ajouter</span></div>
+      </aside>
+
+      <section class="workspace-panel">
+        <div class="toolbar panel">
+          <div class="toolbar-group"><button class="tool-button primary" id="addBlockBtn">＋ Ajouter</button><button class="tool-button" id="connectBtn">⌁ Relier</button><button class="tool-button" id="fitBtn">⛶ Adapter</button></div>
+          <div class="toolbar-group"><button class="tool-button" id="duplicateBtn">⧉ Dupliquer</button><button class="tool-button danger" id="deleteBtn">Supprimer</button><button class="tool-button" id="clearBtn">Tout effacer</button></div>
+          <div class="toolbar-spacer"></div><div class="zoom-controls"><button id="zoomOut">−</button><span id="zoomLabel">100 %</span><button id="zoomIn">＋</button></div>
+        </div>
+        <div class="canvas-shell panel" id="canvasShell">
+          <div class="canvas-hint" id="canvasHint"><div class="hint-icon">✦</div><strong>Ton espace de programmation</strong><span>Ajoute un bloc depuis la bibliothèque, puis relie les sorties aux entrées.</span><button id="firstBlockBtn">Ajouter mon premier bloc</button></div>
+          <div class="canvas-viewport" id="canvasViewport">
+            <div class="world" id="world">
+              <svg id="wiresSvg" class="wires-svg" width="2600" height="1800" viewBox="0 0 2600 1800" aria-hidden="true"></svg>
+              <div id="nodesLayer" class="nodes-layer"></div>
+            </div>
+          </div>
+          <div class="canvas-status"><span id="canvasStatus">Prêt · 0 bloc</span><span id="connectionStatus">Mode sélection</span></div>
+        </div>
+        <div class="code-panel panel">
+          <div class="code-heading"><div><div class="eyebrow">SORTIE</div><h2>Code Arduino généré</h2></div><div class="code-actions"><span class="language-pill">C++ / Arduino</span><button class="small-button" id="copyCodeBtn">Copier</button><button class="small-button primary" id="downloadCodeBtn">Télécharger .ino</button></div></div>
+          <pre id="codeOutput" class="code-output"><code>// Ajoutez des blocs pour générer votre programme Arduino.</code></pre>
+          <div class="code-foot"><span id="generatorInfo">Le code est actualisé automatiquement.</span><span id="unsupportedInfo"></span></div>
+        </div>
+      </section>
+
+      <aside class="properties-panel panel">
+        <div class="panel-heading"><div><div class="eyebrow">ÉDITEUR</div><h2>Propriétés</h2></div><span class="selection-indicator" id="selectionIndicator">Aucune sélection</span></div>
+        <div id="propertiesContent" class="properties-content empty-properties"><div class="empty-icon">⚙</div><strong>Sélectionne un bloc</strong><p>Ses paramètres apparaîtront ici. Tu pourras modifier les broches, les valeurs et les noms de variables.</p></div>
+        <div class="properties-divider"></div>
+        <div class="help-card"><div class="help-icon">✦</div><div><strong>Conseil</strong><p>Pour relier deux blocs, active « Relier », clique sur la sortie du premier bloc, puis sur l'entrée du suivant.</p></div></div>
+        <div class="web-notice"><span>ⓘ</span><p>Version web expérimentale. La compilation, le téléversement USB, le moniteur série matériel et l'assistant IA ne sont pas encore connectés.</p></div>
+      </aside>
+    </main>
+    <footer class="footer"><span>UNO Studio Web · Prototype indépendant de la version Windows</span><span>Les modifications ne sont pas conservées après fermeture de la page.</span></footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="addDialog" class="modal"><form method="dialog"><div class="modal-head"><div><div class="eyebrow">BIBLIOTHÈQUE</div><h2>Ajouter un bloc</h2></div><button class="modal-close" value="cancel" aria-label="Fermer">×</button></div><input id="modalSearch" class="modal-search" placeholder="Rechercher dans les 62 blocs…"><div id="modalBlockList" class="modal-block-list"></div></form></dialog>
+  <script src="app.js"></script>
+</body>
+</html>
