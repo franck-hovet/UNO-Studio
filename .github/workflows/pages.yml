@@ -1,4 +1,4 @@
-name: Publier UNO Studio Web (GitHub Pages)
+name: Publier UNO Studio Web V34
 
 on:
   push:
@@ -29,150 +29,94 @@ jobs:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
 
-      - name: Trouver automatiquement le véritable dossier du site V34
-        id: detect_site
+      - name: Vérifier toute l'arborescence Web V34
         shell: bash
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import os
-          import re
-          import sys
+          set -euo pipefail
+          PROJECT_DIR="UNO Studio web V34"
+          WEB_DIR="$PROJECT_DIR/web"
 
-          root = Path("UNO Studio web V34")
-          if not root.is_dir():
-              print(f"ERREUR : dossier introuvable : {root}")
-              print("Dossiers présents à la racine du dépôt :")
-              for item in sorted(Path(".").iterdir()):
-                  print(" -", item.name + ("/" if item.is_dir() else ""))
-              sys.exit(1)
+          echo "Fichiers présents dans $PROJECT_DIR :"
+          find "$PROJECT_DIR" -type f -print | sort
 
-          ignored = {".git", ".github", "node_modules", "tests", "test", "__pycache__"}
-          candidates = []
-
-          for index_file in root.rglob("index.html"):
-              relative_parts = index_file.relative_to(root).parts
-              if any(part.lower() in ignored for part in relative_parts):
-                  continue
-
-              try:
-                  html = index_file.read_text(encoding="utf-8", errors="ignore")
-              except OSError:
-                  continue
-
-              # Ignorer les petites pages de redirection si leur page cible n'existe pas.
-              refresh = re.search(
-                  r'<meta[^>]+http-equiv\s*=\s*["\']?refresh["\']?[^>]+content\s*=\s*["\'][^"\']*url\s*=\s*([^"\']+)',
-                  html,
-                  re.IGNORECASE,
-              )
-              if refresh:
-                  target = (index_file.parent / refresh.group(1).strip().strip("'\"")).resolve()
-                  if not target.is_file():
-                      print(f"Page de redirection ignorée (cible absente) : {index_file}")
-                      continue
-
-              folder = index_file.parent
-              score = 0
-              if (folder / "css" / "style.css").is_file():
-                  score += 20
-              if (folder / "js" / "app.js").is_file():
-                  score += 20
-              if (folder / "css").is_dir():
-                  score += 5
-              if (folder / "js").is_dir():
-                  score += 5
-              if len(html) > 1000:
-                  score += 3
-              if re.search(r'<(script|body|main|div)\b', html, re.IGNORECASE):
-                  score += 2
-
-              # Ne pas retenir une simple page-lien ou un index quasi vide.
-              if len(html.strip()) < 300 or score == 0:
-                  continue
-
-              candidates.append((score, -len(relative_parts), index_file))
-
-          if not candidates:
-              print("ERREUR : impossible de trouver la page HTML réelle de UNO Studio Web V34.")
-              print(f"Contenu du dossier {root} :")
-              for item in sorted(root.iterdir()):
-                  print(" -", item.name + ("/" if item.is_dir() else ""))
-              print("Tous les fichiers index.html détectés :")
-              found = list(root.rglob("index.html"))
-              if found:
-                  for item in found:
-                      print(" -", item)
-              else:
-                  print(" - aucun")
-              print("Le workflow n'a déplacé ni modifié aucun fichier du dépôt.")
-              sys.exit(1)
-
-          candidates.sort(reverse=True)
-          best = candidates[0][2]
-          site_dir = best.parent.resolve()
-          print(f"Page d'accueil sélectionnée : {best}")
-          print(f"Dossier à publier : {site_dir}")
-
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"site_dir={site_dir}\n")
-          PY
-
-      - name: Vérifier les fichiers du site
-        shell: bash
-        env:
-          SITE_DIR: ${{ steps.detect_site.outputs.site_dir }}
-        run: |
-          test -f "$SITE_DIR/index.html"
-          echo "Site détecté : $SITE_DIR"
-
-          mapfile -d '' JS_FILES < <(
-            find "$SITE_DIR" -type f -name '*.js' \
-              -not -path '*/node_modules/*' -print0
+          required_files=(
+            "$WEB_DIR/index.html"
+            "$WEB_DIR/css/style.css"
+            "$WEB_DIR/js/app.js"
+            "$WEB_DIR/js/icons.js"
+            "$WEB_DIR/js/blocks-data.js"
+            "$WEB_DIR/js/codegen.js"
+            "$WEB_DIR/js/wires.js"
+            "$WEB_DIR/js/editor.js"
+            "$WEB_DIR/js/connectors.js"
+            "$WEB_DIR/js/spec-data.js"
+            "$WEB_DIR/js/settings.js"
+            "$WEB_DIR/data/blocks.json"
+            "$WEB_DIR/data/v34-spec.json"
+            "$WEB_DIR/img/logo.png"
           )
 
-          if [ "${#JS_FILES[@]}" -gt 0 ]; then
-            for file in "${JS_FILES[@]}"; do
-              echo "Vérification : $file"
-              node --check "$file"
-            done
-          else
-            echo "Aucun fichier JavaScript détecté à vérifier."
+          missing=0
+          for file in "${required_files[@]}"; do
+            if [ ! -f "$file" ]; then
+              echo "::error file=$file::Fichier V34 manquant : $file"
+              missing=1
+            fi
+          done
+
+          if [ "$missing" -ne 0 ]; then
+            echo "Le dépôt GitHub ne contient pas encore tous les fichiers Web du paquet V34."
+            echo "La page racine index.html est une redirection ; la vraie page est web/index.html."
+            exit 1
           fi
+
+          echo "Tous les fichiers principaux de UNO Studio Web V34 sont présents."
+
+      - name: Vérifier JavaScript et données JSON
+        shell: bash
+        run: |
+          set -euo pipefail
+          WEB_DIR="UNO Studio web V34/web"
+          for file in "$WEB_DIR"/js/*.js; do
+            echo "Vérification JavaScript : $file"
+            node --check "$file"
+          done
+          python3 -m json.tool "$WEB_DIR/data/blocks.json" > /dev/null
+          python3 -m json.tool "$WEB_DIR/data/v34-spec.json" > /dev/null
+          echo "JavaScript et JSON : OK"
 
       - name: Configurer GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Préparer le site à publier
+      - name: Préparer le site depuis UNO Studio web V34
         shell: bash
-        env:
-          SITE_DIR: ${{ steps.detect_site.outputs.site_dir }}
         run: |
-          mkdir -p _site
-          cp -a "$SITE_DIR/." _site/
-
+          set -euo pipefail
           PROJECT_DIR="UNO Studio web V34"
-          CONNECTORS_DIR=""
+          WEB_DIR="$PROJECT_DIR/web"
+          mkdir -p _site
 
+          # Publier le vrai index HTML et tous ses fichiers CSS, JS, données et images.
+          cp -a "$WEB_DIR/." _site/
+
+          # L'application ouvre ces notices depuis le navigateur : elles doivent être publiées aussi.
           if [ -d "$PROJECT_DIR/connecteurs-exterieurs" ]; then
-            CONNECTORS_DIR="$PROJECT_DIR/connecteurs-exterieurs"
-          elif [ -d "$(dirname "$SITE_DIR")/connecteurs-exterieurs" ]; then
-            CONNECTORS_DIR="$(dirname "$SITE_DIR")/connecteurs-exterieurs"
-          fi
-
-          if [ -n "$CONNECTORS_DIR" ] && \
-             [ "$(realpath "$CONNECTORS_DIR")" != "$(realpath "$SITE_DIR/connecteurs-exterieurs" 2>/dev/null || true)" ]; then
-            cp -a "$CONNECTORS_DIR" _site/
+            cp -a "$PROJECT_DIR/connecteurs-exterieurs" _site/
           fi
 
           touch _site/.nojekyll
           test -f _site/index.html
+          test -f _site/css/style.css
+          test -f _site/js/app.js
+          test -f _site/connecteurs-exterieurs/README.md
+          echo "Contenu publié :"
+          find _site -type f -print | sort
 
       - name: Créer l'artefact GitHub Pages
         uses: actions/upload-pages-artifact@v4
         with:
           path: _site
 
-      - name: Publier UNO Studio Web
+      - name: Publier UNO Studio Web V34
         id: deployment
         uses: actions/deploy-pages@v4
