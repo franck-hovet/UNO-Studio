@@ -492,9 +492,9 @@ body.theme-light ::-webkit-scrollbar-thumb{background:#94a3b8;background-clip:pa
 
 @media (max-width:560px){
   /* Bloc, Aligner et Adapter restent disponibles via un unique petit bouton. */
-  #center-head #btn-add,
-  #center-head #btn-align,
-  #center-head #btn-fit{display:none!important}
+  .center-head #btn-add,
+  .center-head #btn-align,
+  .center-head #btn-fit{display:none!important}
   #mobile-quick-actions{
     display:block;
     position:relative;
