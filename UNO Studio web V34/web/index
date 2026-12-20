@@ -58,7 +58,15 @@
         <button id="btn-add"><i data-ic="plus" data-sz="16"></i><span>Bloc</span></button>
         <button id="btn-align"><i data-ic="align" data-sz="16"></i><span>Aligner</span></button>
         <button id="btn-fit"><i data-ic="search" data-sz="16"></i><span>Adapter</span></button>
-        <button id="btn-right-toggle" class="sq" title="Afficher / masquer le volet droit (Ctrl+B)"><i data-ic="panel_right" data-sz="17"></i></button>
+        <div id="mobile-quick-actions">
+          <button id="btn-mobile-actions" class="sq" type="button" aria-label="Plus d'actions de l'organigramme" aria-haspopup="menu" aria-expanded="false" title="Bloc, Aligner, Adapter"><span aria-hidden="true">⋯</span></button>
+          <div id="mobile-actions-menu" role="menu" hidden>
+            <button type="button" role="menuitem" data-mobile-action="btn-add"><i data-ic="plus" data-sz="16"></i><span>Bloc</span></button>
+            <button type="button" role="menuitem" data-mobile-action="btn-align"><i data-ic="align" data-sz="16"></i><span>Aligner</span></button>
+            <button type="button" role="menuitem" data-mobile-action="btn-fit"><i data-ic="search" data-sz="16"></i><span>Adapter</span></button>
+          </div>
+        </div>
+        <button id="btn-right-toggle" class="sq" title="Afficher / masquer le volet droit (Ctrl+B)" aria-label="Ouvrir le volet droit"><i data-ic="panel_right" data-sz="17"></i></button>
       </div>
       <div id="center-split">
         <div id="canvas-wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0"></svg><div id="canvas-hint"></div></div>
@@ -73,6 +81,9 @@
 
     <!-- Volet droit -->
     <aside id="right-panel">
+      <div id="mobile-right-header">
+        <button id="btn-mobile-right-close" type="button">← Retour à l’organigramme</button>
+      </div>
       <div id="right-info">
         <div class="props-head"><button id="btn-ai-switch" class="sq lg" title="Ouvrir l’assistant IA (Ctrl+I)"><i data-ic="sparkle" data-sz="19"></i></button><button id="btn-schem" class="sq lg" title="Schéma électronique : ouvrir le générateur (Ctrl+Shift+E)"><i data-ic="bolt" data-sz="19"></i></button><div class="panel-title right"><i data-ic="gear" data-sz="16"></i><span>PROPRIÉTÉS</span></div></div>
         <fieldset id="props"><legend id="props-title">Aucun bloc sélectionné</legend>
