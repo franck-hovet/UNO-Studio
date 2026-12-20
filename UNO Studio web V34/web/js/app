@@ -387,6 +387,30 @@
   $('#btn-select-mode').onclick = (e) => { const on = !e.currentTarget.classList.contains('checked'); e.currentTarget.classList.toggle('checked', on); e.currentTarget.textContent = on ? 'Sélection' : 'Déplacer'; editor.moveMode = !on; status(on ? 'Mode sélection activé.' : 'Mode déplacement : encadrez plusieurs blocs puis faites-les glisser ensemble.'); };
     // le bouton « 📚 » reste accessible : il est affiché quand la bibliothèque est masquée ; Ctrl+clic sur le titre la masque
   $('#btn-lib-show').onclick = toggleLib; $('#btn-settings').onclick = openSettings; $('#btn-fullscreen').onclick = toggleFullscreen; $('#btn-schem').onclick = openSchematic;
+
+  // Navigation tactile : les panneaux sont présentés un par un sur téléphone et tablette.
+  const mobileNav = $('#mobile-nav');
+  if (mobileNav) {
+    const setMobileView = (view) => {
+      document.body.dataset.mobileView = view;
+      mobileNav.querySelectorAll('button[data-mobile-view]').forEach((button) => {
+        const active = button.dataset.mobileView === view;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      if (view === 'properties') {
+        $('#right-ai').hidden = true;
+        $('#right-info').hidden = false;
+        showProperties(editor.currentSelection());
+      }
+      if (view === 'canvas') requestAnimationFrame(() => editor.updateWires());
+    };
+    mobileNav.addEventListener('click', (e) => {
+      const button = e.target.closest('button[data-mobile-view]');
+      if (button) setMobileView(button.dataset.mobileView);
+    });
+    setMobileView('canvas');
+  }
   $('#project-name').addEventListener('input', () => { S.dirty = true; updateStatusRight(); autosaveSoon(); });
   // séparateurs
   function splitter(id, onMove) { const s = $(id); s.addEventListener('pointerdown', (e) => { s.setPointerCapture(e.pointerId); const mv = (ev) => onMove(ev); s.addEventListener('pointermove', mv); s.addEventListener('pointerup', () => s.removeEventListener('pointermove', mv), { once: true }); }); }
