@@ -91,6 +91,20 @@
     </aside>
   </main>
   <footer id="statusbar"><span id="status">Prêt.</span><span class="spacer"></span><span id="status-right"></span><span class="sb-item" id="sb-project">Projet : Mon projet</span><span class="sb-item">IA : —</span><button id="btn-settings" class="sb-btn"><i data-ic="gear" data-sz="16"></i><span>Paramètres</span></button><button id="btn-fullscreen" class="sb-btn sq2" title="Plein écran sans barre du navigateur (F11)"></button></footer>
+  <nav id="mobile-nav" aria-label="Navigation rapide">
+    <button type="button" data-mobile-view="canvas" class="active" aria-pressed="true" title="Afficher l’organigramme">
+      <i data-ic="grid" data-sz="19"></i><span>Organigramme</span>
+    </button>
+    <button type="button" data-mobile-view="library" aria-pressed="false" title="Afficher la bibliothèque de blocs">
+      <i data-ic="library" data-sz="19"></i><span>Bibliothèque</span>
+    </button>
+    <button type="button" data-mobile-view="properties" aria-pressed="false" title="Afficher les propriétés">
+      <i data-ic="gear" data-sz="19"></i><span>Propriétés</span>
+    </button>
+    <button type="button" data-mobile-view="code" aria-pressed="false" title="Afficher le code Arduino généré">
+      <i data-ic="chip" data-sz="19"></i><span>Code</span>
+    </button>
+  </nav>
 </div>
 <div id="overlay" hidden></div>
 <div id="ctxmenu" hidden></div>
