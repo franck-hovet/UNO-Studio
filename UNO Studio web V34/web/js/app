@@ -122,7 +122,7 @@
   }
   function applyCodeEditor() {
     const value = $('#code-editor').value;
-    if (!value.trim()) { status('Le code ne peut pas être vide.'); return; }
+    if (!value.trim()) { status('Le code ne peut pas être vide.'); return false; }
     S.manualCode = value;
     S.manualCodeGraphSignature = codeGraphSignature();
     S.lastCode = value;
@@ -132,6 +132,10 @@
     syncCodeControls();
     saveHistory();
     status('Code appliqué à ce projet. La bibliothèque et les blocs personnalisés n’ont pas été modifiés.');
+    return true;
+  }
+  function commitPendingCodeEdit() {
+    return !S.codeEditorOpen || applyCodeEditor();
   }
   function resetManualCode() {
     if (S.manualCode === null) return;
@@ -182,6 +186,7 @@
   function newProject() { S.manualCode = null; S.manualCodeGraphSignature = null; S.codeEditorOpen = false; demo(); $('#project-name').value = 'Mon projet'; S.history = []; saveHistory(); S.projectId = null; S.dirty = false; showProperties(null); }
   // fichiers .unostudio (JSON) — même format que V33
   function saveToFile() {
+    if (!commitPendingCodeEdit()) return;
     const data = JSON.stringify(serialize(), null, 2), a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = ($('#project-name').value.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Mon projet') + '.unostudio';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -442,12 +447,22 @@
   // ---------- fonctions nécessitant un connecteur ----------
   const needs = (n) => window.UnoConnectors.require(n, missingConnector);
   async function compile() {
-    const c = needs('arduinoCli'); if (!c) return; generate(); status('Compilation…');
+    const c = needs('arduinoCli'); if (!c) return;
+    if (!commitPendingCodeEdit()) return;
+    generate(); status('Compilation…');
     try { const r = await c.compile({ code: S.lastCode, libraries: new CG.CodeGenerator(Object.assign(editor.graph(), { integrated: S.integrated })).blockLibraries() }); status(r.ok ? 'Compilation réussie.' : 'Échec de la compilation.'); recordProgramHistory('Compilation'); } catch (e) { status('Erreur du connecteur : ' + e.message); }
   }
-  async function upload() { const c = needs('arduinoCli'); if (!c) return; try { const r = await c.upload({ code: generate(), port: $('#port').value }); status(r.ok ? 'Téléversement réussi.' : 'Échec du téléversement.'); } catch (e) { status('Erreur du connecteur : ' + e.message); } }
+  async function upload() {
+    const c = needs('arduinoCli'); if (!c) return;
+    if (!commitPendingCodeEdit()) return;
+    try { const r = await c.upload({ code: generate(), port: $('#port').value }); status(r.ok ? 'Téléversement réussi.' : 'Échec du téléversement.'); }
+    catch (e) { status('Erreur du connecteur : ' + e.message); }
+  }
   const persoMode = () => needs('arduinoCli');
-  const copyCode = () => { navigator.clipboard.writeText(S.lastCode || '').then(() => status('Code copié.'), () => status('Copie impossible : sélectionnez le code manuellement.')); };
+  const copyCode = () => {
+    const code = S.codeEditorOpen ? $('#code-editor').value : (S.lastCode || '');
+    navigator.clipboard.writeText(code).then(() => status('Code copié.'), () => status('Copie impossible : sélectionnez le code manuellement.'));
+  };
   function closeMobileRightPanel() {
     document.body.classList.remove('mobile-right-open');
     status('Retour à l’organigramme.');
