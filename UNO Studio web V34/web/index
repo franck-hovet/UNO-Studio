@@ -72,8 +72,18 @@
         <div id="canvas-wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0"></svg><div id="canvas-hint"></div></div>
         <div class="splitter-h" id="split-code" title="Tirez ici pour régler la hauteur du code généré"></div>
         <div id="code-box">
-          <div class="code-head"><div class="panel-title small"><i data-ic="chip" data-sz="15"></i><span>CODE ARDUINO GÉNÉRÉ</span></div><div class="spacer"></div><button id="btn-copy">Copier le code</button></div>
+          <div class="code-head">
+            <div class="panel-title small"><i data-ic="chip" data-sz="15"></i><span>CODE ARDUINO</span></div>
+            <span id="code-state" class="code-state">Généré depuis le logigramme</span>
+            <div class="spacer"></div>
+            <button id="btn-edit-code" type="button">Modifier</button>
+            <button id="btn-apply-code" class="primary" type="button" hidden>Appliquer</button>
+            <button id="btn-cancel-code" type="button" hidden>Annuler</button>
+            <button id="btn-reset-code" type="button" hidden>Code des blocs</button>
+            <button id="btn-copy">Copier le code</button>
+          </div>
           <pre id="code" spellcheck="false"></pre>
+          <textarea id="code-editor" spellcheck="false" aria-label="Modifier le code Arduino du projet" hidden></textarea>
         </div>
       </div>
     </section>

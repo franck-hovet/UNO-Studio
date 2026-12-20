@@ -289,7 +289,11 @@
     // ---------- événements ----------
     _bind() {
       const svg = this.svg; let drag = null;
+      const touchPoints = new Map();
+      let pinchGesture = null;
       const nodeOf = (t) => { const g = t.closest && t.closest('[data-node]'); return g ? this.nodes.find((n) => n.uid === Number(g.getAttribute('data-node'))) : null; };
+      const touchPair = () => Array.from(touchPoints.values()).slice(0, 2);
+      const touchDistance = (a, b) => Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
       svg.addEventListener('contextmenu', (e) => {
         e.preventDefault(); const t = e.target;
         if (t.__w) { this.host.wireMenu && this.host.wireMenu(t.__w, e.clientX, e.clientY); return; }
@@ -302,6 +306,28 @@
       });
       svg.addEventListener('pointerdown', (e) => {
         svg.focus({ preventScroll: true }); this.host.hideMenus && this.host.hideMenus();
+        if (e.pointerType === 'touch') {
+          touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (touchPoints.size >= 2) {
+            // Si un geste de sélection/déplacement avait commencé avec le premier doigt, l'arrêter.
+            if (drag && drag.type === 'move' && drag.moved) {
+              this.updateWires(); this.updateFrames(); this._changed();
+            }
+            drag = null;
+            this.rubber.setAttribute('display', 'none');
+            const pair = touchPair(), midX = (pair[0].x + pair[1].x) / 2, midY = (pair[0].y + pair[1].y) / 2;
+            const rect = svg.getBoundingClientRect();
+            pinchGesture = {
+              distance: touchDistance(pair[0], pair[1]),
+              scale: this.view.s,
+              sceneX: (midX - rect.left - this.view.tx) / this.view.s,
+              sceneY: (midY - rect.top - this.view.ty) / this.view.s
+            };
+            for (const id of touchPoints.keys()) { try { svg.setPointerCapture(id); } catch (x) { /* ignoré */ } }
+            e.preventDefault();
+            return;
+          }
+        }
         if (e.button === 1 || (e.button === 0 && e.altKey)) { drag = { type: 'pan', x: e.clientX, y: e.clientY, tx: this.view.tx, ty: this.view.ty }; svg.setPointerCapture(e.pointerId); e.preventDefault(); return; }
         if (e.button !== 0) return;
         const t = e.target, sc = this.toScene(e.clientX, e.clientY), n = nodeOf(t);
@@ -353,6 +379,22 @@
         svg.setPointerCapture(e.pointerId);
       });
       svg.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch' && touchPoints.has(e.pointerId)) {
+          touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pinchGesture && touchPoints.size >= 2) {
+            const pair = touchPair();
+            const distance = touchDistance(pair[0], pair[1]);
+            const midX = (pair[0].x + pair[1].x) / 2, midY = (pair[0].y + pair[1].y) / 2;
+            const rect = svg.getBoundingClientRect();
+            const scale = Math.max(0.2, Math.min(4, pinchGesture.scale * distance / pinchGesture.distance));
+            this.view.s = scale;
+            this.view.tx = midX - rect.left - pinchGesture.sceneX * scale;
+            this.view.ty = midY - rect.top - pinchGesture.sceneY * scale;
+            this.applyView();
+            e.preventDefault();
+            return;
+          }
+        }
         if (!drag) return;
         if (drag.type === 'pan') { this.view.tx = drag.tx + (e.clientX - drag.x); this.view.ty = drag.ty + (e.clientY - drag.y); this.applyView(); return; }
         const sc = this.toScene(e.clientX, e.clientY);
@@ -374,6 +416,15 @@
         }
       });
       const end = (e) => {
+        if (e.pointerType === 'touch') touchPoints.delete(e.pointerId);
+        if (pinchGesture) {
+          if (touchPoints.size < 2) pinchGesture = null;
+          drag = null;
+          this.rubber.setAttribute('display', 'none');
+          try { svg.releasePointerCapture(e.pointerId); } catch (x) { /* ignoré */ }
+          e.preventDefault();
+          return;
+        }
         if (!drag) return; const d = drag; drag = null; this.rubber.setAttribute('display', 'none');
         try { svg.releasePointerCapture(e.pointerId); } catch (x) { /* ignoré */ }
         if (d.type === 'move') {

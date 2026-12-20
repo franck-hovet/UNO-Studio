@@ -9,7 +9,8 @@
   };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const S = { prefs: Object.assign({}, window.UnoSettings.DEFAULTS, LS.get('prefs', {})),
-    custom: LS.get('custom', []), integrated: LS.get('integrated', {}), history: [], future: [], restoring: false, dirty: false, selected: null, projectId: null, programHistory: LS.get('programHistory', []) };
+    custom: LS.get('custom', []), integrated: LS.get('integrated', {}), history: [], future: [], restoring: false, dirty: false, selected: null, projectId: null,
+    manualCode: null, manualCodeGraphSignature: null, codeEditorOpen: false, programHistory: LS.get('programHistory', []) };
 
   // ---------- boîtes de dialogue ----------
   const overlay = $('#overlay');
@@ -55,12 +56,96 @@
   document.addEventListener('pointerdown', (e) => { if (!$('#ctxmenu').contains(e.target)) $('#ctxmenu').hidden = true; });
 
   // ---------- génération ----------
+  function codeGraphSignature() {
+    const ns = editor.nodesInItemOrder();
+    const nodes = ns.map((n) => ({
+      title: n.title, kind: n.kind, cat: n.cat, params: Object.assign({}, n.p),
+      code: n.code, color: n.color, x: n.x, y: n.y
+    }));
+    const connections = editor.wires.map((w) => ({
+      a: ns.indexOf(w.from), b: ns.indexOf(w.to), branch: w.branch || 'out'
+    }));
+    const repeatGroups = [];
+    for (const [r, group] of editor.repeatGroups) {
+      if (group.size && ns.includes(r)) repeatGroups.push({
+        repeat_index: ns.indexOf(r),
+        group_indexes: [...group].filter((n) => ns.includes(n)).map((n) => ns.indexOf(n))
+      });
+    }
+    return JSON.stringify({ nodes, connections, repeatGroups, integrated: S.integrated });
+  }
+  function syncCodeControls() {
+    const editing = S.codeEditorOpen;
+    const manual = S.manualCode !== null;
+    $('#code').hidden = editing;
+    $('#code-editor').hidden = !editing;
+    $('#btn-edit-code').hidden = editing;
+    $('#btn-apply-code').hidden = !editing;
+    $('#btn-cancel-code').hidden = !editing;
+    $('#btn-reset-code').hidden = !manual || editing;
+    $('#btn-copy').hidden = editing;
+    $('#code-state').textContent = manual ? 'Modifié pour ce projet' : 'Généré depuis le logigramme';
+    $('#code-state').classList.toggle('manual', manual);
+  }
   function generate() {
-    const g = editor.graph(); g.integrated = S.integrated;
-    for (const n of g.nodes) { n.p = CG.normalizedParams(n.kind, n.p); }
-    S.lastCode = new CG.CodeGenerator(g).generate(); $('#code').textContent = S.lastCode;
+    const signature = codeGraphSignature();
+    if (S.manualCode !== null && S.manualCodeGraphSignature !== signature) {
+      S.manualCode = null;
+      S.manualCodeGraphSignature = null;
+      S.codeEditorOpen = false;
+      status('Le logigramme a changé : le code est de nouveau généré depuis les blocs.');
+    }
+    if (S.manualCode !== null) {
+      S.lastCode = S.manualCode;
+    } else {
+      const g = editor.graph(); g.integrated = S.integrated;
+      for (const n of g.nodes) { n.p = CG.normalizedParams(n.kind, n.p); }
+      S.lastCode = new CG.CodeGenerator(g).generate();
+    }
+    $('#code').textContent = S.lastCode;
+    if (!S.codeEditorOpen) $('#code-editor').value = S.lastCode;
+    syncCodeControls();
     for (const n of editor.nodes) editor.renderNode(n);
     return S.lastCode;
+  }
+  function openCodeEditor() {
+    $('#code-editor').value = S.lastCode || generate();
+    S.codeEditorOpen = true;
+    syncCodeControls();
+    $('#code-editor').focus();
+    status('Modification du code du projet. Les blocs réutilisables restent inchangés.');
+  }
+  function cancelCodeEditor() {
+    S.codeEditorOpen = false;
+    $('#code-editor').value = S.lastCode || '';
+    syncCodeControls();
+  }
+  function applyCodeEditor() {
+    const value = $('#code-editor').value;
+    if (!value.trim()) { status('Le code ne peut pas être vide.'); return false; }
+    S.manualCode = value;
+    S.manualCodeGraphSignature = codeGraphSignature();
+    S.lastCode = value;
+    S.codeEditorOpen = false;
+    S.dirty = true;
+    $('#code').textContent = value;
+    syncCodeControls();
+    saveHistory();
+    status('Code appliqué à ce projet. La bibliothèque et les blocs personnalisés n’ont pas été modifiés.');
+    return true;
+  }
+  function commitPendingCodeEdit() {
+    return !S.codeEditorOpen || applyCodeEditor();
+  }
+  function resetManualCode() {
+    if (S.manualCode === null) return;
+    S.manualCode = null;
+    S.manualCodeGraphSignature = null;
+    S.codeEditorOpen = false;
+    generate();
+    S.dirty = true;
+    saveHistory();
+    status('Code régénéré depuis les blocs du logigramme.');
   }
   function refreshAll() { generate(); editor.updateWires(); editor.updateFrames(); updateStatusRight(); S.dirty = true; }
   function updateStatusRight() { $('#status-right').textContent = `${editor.nodes.length} bloc(s) • ${editor.wires.length} liaison(s)`; $('#sb-project').textContent = 'Projet : ' + $('#project-name').value; }
@@ -71,13 +156,17 @@
     const nodes = ns.map((n) => ({ title: n.title, kind: n.kind, cat: n.cat, params: n.p, code: n.code, color: n.color, x: n.x, y: n.y }));
     const con = editor.wires.map((w) => { const c = { a: ns.indexOf(w.from), b: ns.indexOf(w.to), branch: w.branch || 'out' }; if (JSON.stringify(w.style) !== JSON.stringify(window.UnoWires.WIRE_DEFAULT)) c.style = Object.assign({}, w.style); return c; });
     const rg = []; for (const [r, grp] of editor.repeatGroups) if (grp.size && ns.includes(r)) rg.push({ repeat_index: ns.indexOf(r), group_indexes: [...grp].filter((g) => ns.includes(g)).map((g) => ns.indexOf(g)) });
-    return { version: '12', project: $('#project-name').value, thumbnail: null, nodes, connections: con, custom: S.custom, repeat_groups: rg };
+    return { version: '12', project: $('#project-name').value, thumbnail: null, nodes, connections: con, custom: S.custom, repeat_groups: rg, manual_code: S.manualCode };
   }
   function restore(data, silent) {
-    S.restoring = true; editor.clear(); S.custom = data.custom || S.custom; if (data.project) $('#project-name').value = data.project;
+    S.restoring = true;
+    S.manualCode = typeof data.manual_code === 'string' ? data.manual_code : null;
+    S.manualCodeGraphSignature = null; S.codeEditorOpen = false;
+    editor.clear(); S.custom = data.custom || S.custom; if (data.project) $('#project-name').value = data.project;
     const ns = (data.nodes || []).map((d) => editor.addNode(d.title, d.kind, d.cat, d.params, d.code || '', [d.x === undefined ? 100 : d.x, d.y === undefined ? 100 : d.y], d.color, { silent: true }));
     (data.connections || []).forEach((c) => { if (c.a < ns.length && c.b < ns.length) { const w = editor.connect(ns[c.a], ns[c.b], c.branch === 'out' ? null : c.branch); if (w && c.style) w.style = Object.assign({}, window.UnoWires.WIRE_DEFAULT, c.style); } });
     (data.repeat_groups || []).forEach((g) => { const r = ns[g.repeat_index]; if (r) editor.repeatGroups.set(r, new Set((g.group_indexes || []).map((i) => ns[i]).filter(Boolean))); });
+    S.manualCodeGraphSignature = S.manualCode !== null ? codeGraphSignature() : null;
     S.restoring = false; populate(); refreshAll(); editor.fitAll(); showProperties(null); if (!silent) S.dirty = false;
   }
   function saveHistory() {
@@ -94,9 +183,10 @@
     editor.connect(a, b); editor.connect(b, c, 'oui'); editor.connect(b, d, 'non'); editor.connect(c, e); editor.connect(d, f);
     S.restoring = false; refreshAll(); setTimeout(() => editor.fitAll(), 50);
   }
-  function newProject() { demo(); $('#project-name').value = 'Mon projet'; S.history = []; saveHistory(); S.projectId = null; S.dirty = false; showProperties(null); }
+  function newProject() { S.manualCode = null; S.manualCodeGraphSignature = null; S.codeEditorOpen = false; demo(); $('#project-name').value = 'Mon projet'; S.history = []; saveHistory(); S.projectId = null; S.dirty = false; showProperties(null); }
   // fichiers .unostudio (JSON) — même format que V33
   function saveToFile() {
+    if (!commitPendingCodeEdit()) return;
     const data = JSON.stringify(serialize(), null, 2), a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = ($('#project-name').value.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Mon projet') + '.unostudio';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -357,12 +447,22 @@
   // ---------- fonctions nécessitant un connecteur ----------
   const needs = (n) => window.UnoConnectors.require(n, missingConnector);
   async function compile() {
-    const c = needs('arduinoCli'); if (!c) return; generate(); status('Compilation…');
+    const c = needs('arduinoCli'); if (!c) return;
+    if (!commitPendingCodeEdit()) return;
+    generate(); status('Compilation…');
     try { const r = await c.compile({ code: S.lastCode, libraries: new CG.CodeGenerator(Object.assign(editor.graph(), { integrated: S.integrated })).blockLibraries() }); status(r.ok ? 'Compilation réussie.' : 'Échec de la compilation.'); recordProgramHistory('Compilation'); } catch (e) { status('Erreur du connecteur : ' + e.message); }
   }
-  async function upload() { const c = needs('arduinoCli'); if (!c) return; try { const r = await c.upload({ code: generate(), port: $('#port').value }); status(r.ok ? 'Téléversement réussi.' : 'Échec du téléversement.'); } catch (e) { status('Erreur du connecteur : ' + e.message); } }
+  async function upload() {
+    const c = needs('arduinoCli'); if (!c) return;
+    if (!commitPendingCodeEdit()) return;
+    try { const r = await c.upload({ code: generate(), port: $('#port').value }); status(r.ok ? 'Téléversement réussi.' : 'Échec du téléversement.'); }
+    catch (e) { status('Erreur du connecteur : ' + e.message); }
+  }
   const persoMode = () => needs('arduinoCli');
-  const copyCode = () => { navigator.clipboard.writeText(S.lastCode || '').then(() => status('Code copié.'), () => status('Copie impossible : sélectionnez le code manuellement.')); };
+  const copyCode = () => {
+    const code = S.codeEditorOpen ? $('#code-editor').value : (S.lastCode || '');
+    navigator.clipboard.writeText(code).then(() => status('Code copié.'), () => status('Copie impossible : sélectionnez le code manuellement.'));
+  };
   function closeMobileRightPanel() {
     document.body.classList.remove('mobile-right-open');
     status('Retour à l’organigramme.');
@@ -420,7 +520,9 @@
   $('#btn-connect').onclick = () => needs('serial'); $('#btn-serial').onclick = () => needs('serial'); $('#btn-refresh-ports').onclick = () => needs('serial'); $('#btn-send-serial').onclick = () => needs('serial');
   $('#btn-create-custom').onclick = createCustom; $('#btn-manage-custom').onclick = manageCustom; $('#btn-dev').onclick = () => info('Outils développeur', 'La modification des blocs intégrés (DeveloperDialog de V33) n’est pas encore convertie : voir la liste « Restant à convertir » du README.');
   $('#btn-dup').onclick = duplicateSelected; $('#btn-del').onclick = deleteSelected; $('#btn-del2').onclick = deleteSelected; $('#btn-add').onclick = addCenter; $('#btn-align').onclick = align; $('#btn-fit').onclick = () => editor.fitAll();
-  $('#btn-edit').onclick = editSelected; $('#btn-copy').onclick = copyCode; $('#btn-right-toggle').onclick = toggleRight; $('#btn-lib-toggle').onclick = toggleLib; $('#btn-ai-switch').onclick = toggleAI;
+  $('#btn-edit').onclick = editSelected; $('#btn-copy').onclick = copyCode; $('#btn-edit-code').onclick = openCodeEditor;
+  $('#btn-apply-code').onclick = applyCodeEditor; $('#btn-cancel-code').onclick = cancelCodeEditor; $('#btn-reset-code').onclick = resetManualCode;
+  $('#btn-right-toggle').onclick = toggleRight; $('#btn-lib-toggle').onclick = toggleLib; $('#btn-ai-switch').onclick = toggleAI;
   $('#btn-select-mode').onclick = (e) => { const on = !e.currentTarget.classList.contains('checked'); e.currentTarget.classList.toggle('checked', on); e.currentTarget.textContent = on ? 'Sélection' : 'Déplacer'; editor.moveMode = !on; status(on ? 'Mode sélection activé.' : 'Mode déplacement : encadrez plusieurs blocs puis faites-les glisser ensemble.'); };
     // le bouton « 📚 » reste accessible : il est affiché quand la bibliothèque est masquée ; Ctrl+clic sur le titre la masque
   $('#btn-lib-show').onclick = toggleLib; $('#btn-settings').onclick = openSettings; $('#btn-fullscreen').onclick = toggleFullscreen; $('#btn-schem').onclick = openSchematic;
@@ -440,13 +542,36 @@
   const quickActionsButton = $('#btn-mobile-actions');
   const quickActionsMenu = $('#mobile-actions-menu');
   if (quickActions && quickActionsButton && quickActionsMenu) {
+    // Le menu est déplacé sous body : il ne sera plus coupé par le défilement horizontal de .center-head.
+    document.body.appendChild(quickActionsMenu);
+    quickActionsMenu.style.position = 'fixed';
+    quickActionsMenu.style.left = '0px';
+    quickActionsMenu.style.right = 'auto';
+
     const closeQuickActions = () => {
       quickActionsMenu.hidden = true;
       quickActionsButton.setAttribute('aria-expanded', 'false');
     };
-    quickActionsButton.addEventListener('click', () => {
-      quickActionsMenu.hidden = !quickActionsMenu.hidden;
-      quickActionsButton.setAttribute('aria-expanded', String(!quickActionsMenu.hidden));
+    const positionQuickActions = () => {
+      if (quickActionsMenu.hidden) return;
+      const anchor = quickActionsButton.getBoundingClientRect();
+      const menuRect = quickActionsMenu.getBoundingClientRect();
+      const width = menuRect.width || 160;
+      const height = menuRect.height || 132;
+      const left = Math.max(8, Math.min(anchor.right - width, window.innerWidth - width - 8));
+      let top = anchor.bottom + 7;
+      if (top + height > window.innerHeight - 8) top = anchor.top - height - 7;
+      top = Math.max(8, Math.min(top, window.innerHeight - height - 8));
+      quickActionsMenu.style.left = left + 'px';
+      quickActionsMenu.style.top = top + 'px';
+    };
+    quickActionsButton.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const open = quickActionsMenu.hidden;
+      quickActionsMenu.hidden = !open;
+      quickActionsButton.setAttribute('aria-expanded', String(open));
+      if (open) positionQuickActions();
     });
     quickActionsMenu.addEventListener('click', (e) => {
       const action = e.target.closest('[data-mobile-action]');
@@ -456,8 +581,13 @@
       if (target) target.click();
     });
     document.addEventListener('pointerdown', (e) => {
-      if (!quickActions.contains(e.target)) closeQuickActions();
+      if (!quickActionsButton.contains(e.target) && !quickActionsMenu.contains(e.target)) closeQuickActions();
     });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeQuickActions();
+    });
+    window.addEventListener('resize', positionQuickActions);
+    window.addEventListener('scroll', positionQuickActions, true);
   }
 
   // Navigation tactile : les panneaux sont présentés un par un sur téléphone et tablette.

@@ -476,6 +476,11 @@ body.theme-light ::-webkit-scrollbar-thumb{background:#94a3b8;background-clip:pa
 }
 
 
+/* Sur tablette, garder l'icône Organigramme mais masquer son libellé pour libérer la barre. */
+@media (max-width:900px){
+  .center-head>.panel-title span{display:none!important}
+}
+
 /* ===== Ajustements demandés : barre Arduino à droite et menus tactiles ===== */
 #mobile-quick-actions{display:none}
 #mobile-right-header{display:none}
@@ -517,10 +522,11 @@ body.theme-light ::-webkit-scrollbar-thumb{background:#94a3b8;background-clip:pa
     justify-content:center;
   }
   #mobile-actions-menu{
-    position:absolute;
-    top:calc(100% + 7px);
-    right:0;
-    z-index:30;
+    position:fixed;
+    top:0;
+    left:0;
+    right:auto;
+    z-index:60;
     display:flex;
     flex-direction:column;
     gap:4px;
@@ -591,4 +597,122 @@ body.theme-light ::-webkit-scrollbar-thumb{background:#94a3b8;background-clip:pa
   }
   body.mobile-right-open #right-ai:not([hidden]){display:block}
   body.mobile-right-open #right-ai[hidden]{display:none}
+}
+
+
+/* ===== Édition du code du projet ===== */
+#code-state{color:var(--muted);font-size:11px;white-space:nowrap}
+#code-state.manual{color:var(--accent);font-weight:700}
+#code-editor{
+  display:none;
+  flex:1 1 auto;
+  width:100%;
+  min-height:0;
+  resize:none;
+  overflow:auto;
+  margin:0;
+  padding:10px;
+  border:1px solid var(--field-line);
+  border-radius:6px;
+  background:var(--code-bg);
+  color:var(--code-fg);
+  font:12.5px/1.45 Consolas,'Cascadia Mono',Menlo,monospace;
+  white-space:pre;
+  tab-size:2;
+  spellcheck:false;
+}
+#code-editor:not([hidden]){display:block}
+#code[hidden]{display:none}
+.code-head button[hidden]{display:none!important}
+.code-head{gap:6px;flex-wrap:wrap}
+.code-head .panel-title{flex:none}
+.code-head #btn-copy{flex:none}
+.settings-nav-toggle{display:none}
+
+@media (max-width:560px){
+  #code-box{min-height:0}
+  .code-head{gap:4px;row-gap:5px}
+  .code-head .panel-title{font-size:11px;max-width:100%}
+  #code-state{order:10;width:100%;font-size:10px}
+  .code-head button{min-height:32px;padding:0 7px;font-size:10.5px}
+  #code,#code-editor{font-size:11.5px;padding:7px}
+  .settingsdlg{
+    width:98vw;
+    height:calc(100dvh - 16px);
+    max-height:calc(100dvh - 16px);
+    padding:10px;
+    gap:8px;
+  }
+  .settingsdlg>div:first-child{min-height:0;gap:8px}
+  .settingsdlg .stitle{font-size:13px;gap:6px;min-height:34px}
+  .settingsdlg .stitle>span{flex:1;min-width:0}
+  .settings-nav-toggle{
+    display:inline-flex;
+    flex:none;
+    min-height:32px;
+    padding:0 9px;
+    font-size:11px;
+    border-radius:7px;
+  }
+  .settingsdlg .ssearch{flex:none;width:100%;height:34px}
+  .settingsdlg .settings{
+    display:block;
+    position:relative;
+    flex:1 1 auto;
+    min-height:0;
+    overflow:hidden;
+  }
+  .settingsdlg .page{
+    display:flex;
+    width:100%;
+    height:100%;
+    min-height:0;
+    overflow:auto;
+    padding:5px 3px 8px;
+  }
+  .settingsdlg .page h3{font-size:14px}
+  .settingsdlg .nav-list{
+    display:none;
+    position:absolute;
+    top:0;
+    right:0;
+    bottom:0;
+    width:min(80vw,290px);
+    max-width:100%;
+    z-index:22;
+    flex-direction:column;
+    overflow:auto;
+    padding:7px;
+    border:1px solid var(--field-line);
+    border-radius:9px;
+    background:var(--field);
+    box-shadow:-10px 0 28px rgba(0,0,0,.4);
+  }
+  .settingsdlg.settings-nav-open .settings::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:20;
+    background:rgba(2,6,14,.48);
+  }
+  .settingsdlg.settings-nav-open .nav-list{display:flex}
+  .settingsdlg .nav-list div{
+    flex:none;
+    min-height:42px;
+    display:flex;
+    align-items:center;
+    padding:8px 10px;
+    font-size:12px;
+  }
+  .settingsdlg .page .srow{align-items:flex-start;gap:6px;padding:3px 0}
+  .settingsdlg .page .srow>span{font-size:12px;line-height:1.35}
+  .settingsdlg .page .ctl{max-width:60%;flex-wrap:wrap;justify-content:flex-end}
+  .settingsdlg .page .ctl select,
+  .settingsdlg .page .ctl input:not([type="checkbox"]){max-width:100%;min-width:0}
+  .settingsdlg .page .sck{width:clamp(72px,28vw,130px)}
+  .settingsdlg .page .tbl{display:block;overflow-x:auto;max-width:100%}
+  .settingsdlg .page .tbl td,.settingsdlg .page .tbl th{white-space:nowrap;padding:5px 6px}
+  .settingsdlg .btns{gap:5px;flex-wrap:wrap}
+  .settingsdlg .btns button{min-height:32px;padding:0 8px;font-size:10.5px}
+  .settingsdlg .btns .left-btn{margin-right:auto}
 }

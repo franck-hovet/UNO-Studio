@@ -60,9 +60,28 @@
     };
     return modal('', (b, dlg) => {
       dlg.querySelector('h3').remove(); dlg.classList.add('settingsdlg'); bodyEl = b; b.style.flex = '1';
-      b.innerHTML = `<div class="stitle">${IC().svg('gear', { size: 19 })}<span>PARAMÈTRES DE UNO STUDIO</span></div><input class="ssearch" placeholder="Rechercher un paramètre…" spellcheck="false"><div class="settings"><div class="nav-list"></div><div class="page"></div></div>`;
+      b.innerHTML = `<div class="stitle">${IC().svg('gear', { size: 19 })}<span>PARAMÈTRES DE UNO STUDIO</span><button class="settings-nav-toggle" type="button" aria-controls="settings-nav-list" aria-expanded="false">Rubriques</button></div><input class="ssearch" placeholder="Rechercher un paramètre…" spellcheck="false"><div class="settings"><div class="nav-list" id="settings-nav-list"></div><div class="page"></div></div>`;
       b.addEventListener('click', (e) => {
-        const t = e.target.closest('button, [data-i]'); if (!t) return; const i = t.getAttribute('data-i'); if (i !== null) { cur = Number(i); render(); return; }
+        const toggle = e.target.closest('.settings-nav-toggle');
+        if (toggle) {
+          const open = !dlg.classList.contains('settings-nav-open');
+          dlg.classList.toggle('settings-nav-open', open);
+          toggle.setAttribute('aria-expanded', String(open));
+          return;
+        }
+        const t = e.target.closest('button, [data-i]'); if (!t) {
+          if (dlg.classList.contains('settings-nav-open') && !e.target.closest('.nav-list')) {
+            dlg.classList.remove('settings-nav-open');
+            const navButton = dlg.querySelector('.settings-nav-toggle'); if (navButton) navButton.setAttribute('aria-expanded', 'false');
+          }
+          return;
+        }
+        const i = t.getAttribute('data-i'); if (i !== null) {
+          cur = Number(i);
+          dlg.classList.remove('settings-nav-open');
+          const navButton = dlg.querySelector('.settings-nav-toggle'); if (navButton) navButton.setAttribute('aria-expanded', 'false');
+          render(); return;
+        }
         const ik = t.getAttribute('data-info'); if (ik) { info(ik, INFO[ik] || ''); return; }
         const r = t.getAttribute('data-scr'), c = t.getAttribute('data-scc'); if (r) { delete P.shortcuts[r]; render(); return; } if (c) { P.shortcuts[c] = ''; render(); return; }
         const a = t.getAttribute('data-act'); if (a && actions[a]) actions[a]();
