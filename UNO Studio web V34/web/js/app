@@ -130,26 +130,54 @@
   function lighter(hex, f) { const n = parseInt(hex.slice(1), 16); const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const k = (f || 135) / 100; return '#' + [r, g, b].map((v) => Math.min(255, Math.round(v * k)).toString(16).padStart(2, '0')).join(''); }
   function addItem(list, data, label, tip) {
     const it = document.createElement('div'); it.className = 'item'; const c = data.color || '#64748b';
+    it.dataset.category = data.cat || '';
     it.style.background = c; it.style.border = '1px solid ' + lighter(c, 130); it.textContent = label; it.title = tip || label; it.draggable = true; it._d = data;
     it.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', JSON.stringify(data)); e.dataTransfer.effectAllowed = 'copy'; });
     it.addEventListener('click', () => { list.querySelectorAll('.item.sel').forEach((x) => x.classList.remove('sel')); it.classList.add('sel'); editor.setPendingLibraryBlock(data); });
     it.addEventListener('dblclick', () => { editor.pendingLibrary = null; editor.svg.style.cursor = ''; const p = editor.viewCenterScene(); place(data.title, data.kind, data.cat, [p.x - 120, p.y - 45], data.params, data.code, data.color); });
     list.appendChild(it); return it;
   }
+  const collapsedLibraryCategories = new Set();
+  function setLibraryCategoryCollapsed(cat, collapsed, header) {
+    if (collapsed) collapsedLibraryCategories.add(cat); else collapsedLibraryCategories.delete(cat);
+    if (header) {
+      header.textContent = (collapsed ? '▸  ' : '▾  ') + cat;
+      header.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      header.title = collapsed ? 'Déplier cette famille de blocs' : 'Replier cette famille de blocs';
+    }
+    $('#lib-list').querySelectorAll('.item').forEach((item) => {
+      if (item.dataset.category === cat) item.classList.toggle('category-collapsed', collapsed && !$('#lib-search').value.trim());
+    });
+  }
   function populate() {
     const list = $('#lib-list'); list.innerHTML = ''; const keys = new Set(Object.keys(S.integrated));
     for (const [cat, blocks] of Object.entries(B.CATS)) {
-      const h = document.createElement('div'); h.className = 'hdr'; h.style.color = B.COLORS[cat]; h.textContent = '▾  ' + cat; list.appendChild(h);
+      const h = document.createElement('div'); h.className = 'hdr'; h.style.color = B.COLORS[cat];
+      h.dataset.category = cat; h.setAttribute('role', 'button'); h.setAttribute('tabindex', '0');
+      const toggleCategory = () => setLibraryCategoryCollapsed(cat, !collapsedLibraryCategories.has(cat), h);
+      h.addEventListener('click', toggleCategory);
+      h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleCategory(); } });
+      list.appendChild(h);
       for (const [title, kind] of blocks) {
         const ov = S.integrated[kind] || {};
-        addItem(list, { title: ov.title || title, kind, cat: ov.cat || cat, color: ov.color || B.COLORS[cat] || '#64748b', library: ov.library || '', code: ov.code || '' }, ov.title || title); keys.delete(kind);
+        const item = addItem(list, { title: ov.title || title, kind, cat: ov.cat || cat, color: ov.color || B.COLORS[cat] || '#64748b', library: ov.library || '', code: ov.code || '' }, ov.title || title);
+        item.dataset.category = cat;
+        keys.delete(kind);
       }
+      setLibraryCategoryCollapsed(cat, collapsedLibraryCategories.has(cat), h);
     }
     const cl = $('#custom-list'); cl.innerHTML = '';
     for (const d of S.custom) addItem(cl, { title: d.name || 'Bloc personnalisé', kind: 'custom', cat: 'PERSONNALISÉ', code: d.code || '', color: d.color || '#db2777', params: { description: d.description || '' } }, (d.name || 'Bloc personnalisé'), d.description);
     filterLibrary($('#lib-search').value);
   }
-  function filterLibrary(q) { q = (q || '').toLowerCase().trim(); $('#lib-list').querySelectorAll('.item').forEach((it) => it.classList.toggle('hidden', !!q && !it.textContent.toLowerCase().includes(q))); }
+  function filterLibrary(q) {
+    q = (q || '').toLowerCase().trim();
+    $('#lib-list').querySelectorAll('.item').forEach((it) => {
+      const matches = !q || it.textContent.toLowerCase().includes(q);
+      it.classList.toggle('hidden', !matches);
+      it.classList.toggle('category-collapsed', !q && collapsedLibraryCategories.has(it.dataset.category));
+    });
+  }
   $('#lib-search').addEventListener('input', (e) => filterLibrary(e.target.value));
   function place(title, kind, cat, pos, params, code, color) {
     const n = editor.addNode(title, kind, cat, params || (kind === 'custom' ? { description: '' } : null), code || '', pos, color);
@@ -350,6 +378,7 @@
   // ---------- liaison avec l'interface ----------
   const act = { new: newProject, open: openFile, save: saveToFile, undo, redo, libraries: () => needs('libraries'), history: openHistory, projects: openProjects, help: openHelp };
   document.querySelectorAll('#topbar .nav').forEach((b) => b.addEventListener('click', () => act[b.dataset.act]()));
+  $('#btn-compile').title = 'Compiler'; $('#btn-upload').title = 'Téléverser';
   $('#btn-compile').onclick = compile; $('#btn-upload').onclick = upload; $('#btn-perso').onclick = persoMode;
   $('#btn-connect').onclick = () => needs('serial'); $('#btn-serial').onclick = () => needs('serial'); $('#btn-refresh-ports').onclick = () => needs('serial'); $('#btn-send-serial').onclick = () => needs('serial');
   $('#btn-create-custom').onclick = createCustom; $('#btn-manage-custom').onclick = manageCustom; $('#btn-dev').onclick = () => info('Outils développeur', 'La modification des blocs intégrés (DeveloperDialog de V33) n’est pas encore convertie : voir la liste « Restant à convertir » du README.');
