@@ -29,15 +29,47 @@ jobs:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
 
-      - name: Vérifier toute l'arborescence Web V34
+      - name: Extraire, contrôler et préparer UNO Studio Web V34
         shell: bash
         run: |
           set -euo pipefail
           PROJECT_DIR="UNO Studio web V34"
-          WEB_DIR="$PROJECT_DIR/web"
+          SOURCE_ARCHIVE="$PROJECT_DIR/UNO-Studio-Web-V34-source.zip"
+          BUILD_ROOT="$RUNNER_TEMP/uno-studio-v34-source"
 
-          echo "Fichiers présents dans $PROJECT_DIR :"
-          find "$PROJECT_DIR" -type f -print | sort
+          mkdir -p "$BUILD_ROOT" _site
+
+          # Source prioritaire : l'archive V34 complète stockée dans le dossier du projet.
+          if [ -f "$SOURCE_ARCHIVE" ]; then
+            echo "Archive source trouvée : $SOURCE_ARCHIVE"
+            unzip -tq "$SOURCE_ARCHIVE"
+            unzip -q -o "$SOURCE_ARCHIVE" -d "$BUILD_ROOT"
+            WEB_DIR="$BUILD_ROOT/web"
+            CONNECTORS_DIR="$BUILD_ROOT/connecteurs-exterieurs"
+          else
+            # Compatibilité avec une installation où le dossier web a été extrait.
+            echo "Archive source absente ; utilisation du dossier web extrait."
+            WEB_DIR="$PROJECT_DIR/web"
+            CONNECTORS_DIR="$PROJECT_DIR/connecteurs-exterieurs"
+
+            # Rattrapage des extensions si Windows/GitHub a enregistré ces deux noms sans extension.
+            if [ ! -f "$WEB_DIR/index.html" ] && [ -f "$WEB_DIR/index" ]; then
+              cp "$WEB_DIR/index" "$WEB_DIR/index.html"
+              echo "Nom réparé dans la copie de travail : web/index -> web/index.html"
+            fi
+            if [ ! -f "$WEB_DIR/js/app.js" ] && [ -f "$WEB_DIR/js/app" ]; then
+              cp "$WEB_DIR/js/app" "$WEB_DIR/js/app.js"
+              echo "Nom réparé dans la copie de travail : web/js/app -> web/js/app.js"
+            fi
+            if [ ! -f "$WEB_DIR/css/style.css" ]; then
+              STYLE_SOURCE="$(find "$PROJECT_DIR" -type f \( -name 'style.css' -o -name 'style' \) -print -quit || true)"
+              if [ -n "$STYLE_SOURCE" ]; then
+                mkdir -p "$WEB_DIR/css"
+                cp "$STYLE_SOURCE" "$WEB_DIR/css/style.css"
+                echo "Feuille CSS récupérée depuis : $STYLE_SOURCE"
+              fi
+            fi
+          fi
 
           required_files=(
             "$WEB_DIR/index.html"
@@ -54,6 +86,7 @@ jobs:
             "$WEB_DIR/data/blocks.json"
             "$WEB_DIR/data/v34-spec.json"
             "$WEB_DIR/img/logo.png"
+            "$CONNECTORS_DIR/README.md"
           )
 
           missing=0
@@ -63,54 +96,63 @@ jobs:
               missing=1
             fi
           done
-
           if [ "$missing" -ne 0 ]; then
-            echo "Le dépôt GitHub ne contient pas encore tous les fichiers Web du paquet V34."
-            echo "La page racine index.html est une redirection ; la vraie page est web/index.html."
+            echo "Le site n'a pas été publié : au moins un fichier indispensable manque."
+            echo "Fichiers présents dans le dossier V34 :"
+            find "$PROJECT_DIR" -maxdepth 5 -type f -print | sort
             exit 1
           fi
 
-          echo "Tous les fichiers principaux de UNO Studio Web V34 sont présents."
+          echo "Tous les fichiers nécessaires sont présents."
 
-      - name: Vérifier JavaScript et données JSON
-        shell: bash
-        run: |
-          set -euo pipefail
-          WEB_DIR="UNO Studio web V34/web"
-          for file in "$WEB_DIR"/js/*.js; do
+          # Vérifier la syntaxe de chacun des scripts JavaScript.
+          while IFS= read -r -d '' file; do
             echo "Vérification JavaScript : $file"
             node --check "$file"
-          done
+          done < <(find "$WEB_DIR/js" -maxdepth 1 -type f -name '*.js' -print0)
+
+          # Vérifier les deux fichiers de données JSON.
           python3 -m json.tool "$WEB_DIR/data/blocks.json" > /dev/null
           python3 -m json.tool "$WEB_DIR/data/v34-spec.json" > /dev/null
-          echo "JavaScript et JSON : OK"
 
-      - name: Configurer GitHub Pages
-        uses: actions/configure-pages@v5
+          # Vérifier que les fichiers locaux référencés par index.html existent.
+          WEB_DIR="$WEB_DIR" python3 - <<'PY'
+          import os
+          from html.parser import HTMLParser
+          from pathlib import Path
+          root = Path(os.environ['WEB_DIR'])
+          class Refs(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.refs=[]
+              def handle_starttag(self, tag, attrs):
+                  attrs=dict(attrs)
+                  for key in ('src','href'):
+                      value=attrs.get(key)
+                      if value and not value.startswith(('http://','https://','data:','#','javascript:','mailto:')):
+                          self.refs.append(value.split('?',1)[0].split('#',1)[0])
+          parser=Refs()
+          parser.feed((root/'index.html').read_text(encoding='utf-8'))
+          missing=[v for v in parser.refs if not (root/v).is_file()]
+          if missing:
+              raise SystemExit('Ressources locales absentes : '+', '.join(missing))
+          print(f"Ressources HTML vérifiées : {len(parser.refs)} OK")
+          PY
 
-      - name: Préparer le site depuis UNO Studio web V34
-        shell: bash
-        run: |
-          set -euo pipefail
-          PROJECT_DIR="UNO Studio web V34"
-          WEB_DIR="$PROJECT_DIR/web"
-          mkdir -p _site
-
-          # Publier le vrai index HTML et tous ses fichiers CSS, JS, données et images.
+          # Construire le site Pages : le contenu de web/ devient la racine publique.
           cp -a "$WEB_DIR/." _site/
-
-          # L'application ouvre ces notices depuis le navigateur : elles doivent être publiées aussi.
-          if [ -d "$PROJECT_DIR/connecteurs-exterieurs" ]; then
-            cp -a "$PROJECT_DIR/connecteurs-exterieurs" _site/
-          fi
-
+          cp -a "$CONNECTORS_DIR" _site/connecteurs-exterieurs
           touch _site/.nojekyll
+
           test -f _site/index.html
           test -f _site/css/style.css
           test -f _site/js/app.js
           test -f _site/connecteurs-exterieurs/README.md
-          echo "Contenu publié :"
+
+          echo "Contenu prêt à publier :"
           find _site -type f -print | sort
+
+      - name: Configurer GitHub Pages
+        uses: actions/configure-pages@v5
 
       - name: Créer l'artefact GitHub Pages
         uses: actions/upload-pages-artifact@v4
