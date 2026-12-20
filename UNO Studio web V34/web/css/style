@@ -476,6 +476,11 @@ body.theme-light ::-webkit-scrollbar-thumb{background:#94a3b8;background-clip:pa
 }
 
 
+/* Sur tablette, garder l'icône Organigramme mais masquer son libellé pour libérer la barre. */
+@media (max-width:900px){
+  .center-head>.panel-title span{display:none!important}
+}
+
 /* ===== Ajustements demandés : barre Arduino à droite et menus tactiles ===== */
 #mobile-quick-actions{display:none}
 #mobile-right-header{display:none}
@@ -517,10 +522,11 @@ body.theme-light ::-webkit-scrollbar-thumb{background:#94a3b8;background-clip:pa
     justify-content:center;
   }
   #mobile-actions-menu{
-    position:absolute;
-    top:calc(100% + 7px);
-    right:0;
-    z-index:30;
+    position:fixed;
+    top:0;
+    left:0;
+    right:auto;
+    z-index:60;
     display:flex;
     flex-direction:column;
     gap:4px;
