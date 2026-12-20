@@ -1,0 +1,95 @@
+name: Préparer un aperçu responsive (sans déploiement Pages)
+
+on:
+  push:
+    branches:
+      - test/responsive-mobile-tablette
+    paths:
+      - 'UNO Studio web V34/**'
+      - '.github/workflows/responsive-preview.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer la branche de test
+        uses: actions/checkout@v4
+
+      - name: Préparer et vérifier le site responsive
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR='UNO Studio web V34'
+          SOURCE_WEB="$PROJECT_DIR/web"
+          SOURCE_CONNECTORS="$PROJECT_DIR/connecteurs-exterieurs"
+          SITE_DIR="$RUNNER_TEMP/uno-studio-responsive-preview"
+          mkdir -p "$SITE_DIR"
+          cp -a "$SOURCE_WEB/." "$SITE_DIR/"
+          mkdir -p "$SITE_DIR/connecteurs-exterieurs"
+          cp -a "$SOURCE_CONNECTORS/." "$SITE_DIR/connecteurs-exterieurs/"
+
+          # Le dépôt contient encore trois fichiers sans extension ; les normaliser dans la copie d'aperçu.
+          if [ ! -f "$SITE_DIR/index.html" ] && [ -f "$SITE_DIR/index" ]; then
+            cp "$SITE_DIR/index" "$SITE_DIR/index.html"
+          fi
+          if [ ! -f "$SITE_DIR/js/app.js" ] && [ -f "$SITE_DIR/js/app" ]; then
+            cp "$SITE_DIR/js/app" "$SITE_DIR/js/app.js"
+          fi
+          if [ ! -f "$SITE_DIR/css/style.css" ] && [ -f "$SITE_DIR/css/style" ]; then
+            cp "$SITE_DIR/css/style" "$SITE_DIR/css/style.css"
+          fi
+
+          required=(
+            "$SITE_DIR/index.html"
+            "$SITE_DIR/css/style.css"
+            "$SITE_DIR/js/app.js"
+            "$SITE_DIR/js/icons.js"
+            "$SITE_DIR/js/blocks-data.js"
+            "$SITE_DIR/js/codegen.js"
+            "$SITE_DIR/js/wires.js"
+            "$SITE_DIR/js/editor.js"
+            "$SITE_DIR/js/connectors.js"
+            "$SITE_DIR/js/spec-data.js"
+            "$SITE_DIR/js/settings.js"
+            "$SITE_DIR/data/blocks.json"
+            "$SITE_DIR/data/v34-spec.json"
+            "$SITE_DIR/img/logo.png"
+            "$SITE_DIR/connecteurs-exterieurs/README.md"
+          )
+          for file in "${required[@]}"; do
+            test -f "$file" || { echo "Fichier manquant : $file"; exit 1; }
+          done
+          for file in "$SITE_DIR"/js/*.js; do node --check "$file"; done
+          python3 -m json.tool "$SITE_DIR/data/blocks.json" >/dev/null
+          python3 -m json.tool "$SITE_DIR/data/v34-spec.json" >/dev/null
+
+          cat > "$SITE_DIR/LISEZ-MOI-APERÇU.txt" <<'EOF'
+          UNO Studio - aperçu responsive de la branche de test
+
+          Pour ouvrir l'application sur un ordinateur :
+          1. Extraire tous les fichiers de l'archive.
+          2. Ouvrir un terminal dans le dossier contenant index.html.
+          3. Exécuter : py -m http.server 8000
+          4. Ouvrir http://localhost:8000 dans Chrome ou Edge.
+
+          Pour tester sur un téléphone connecté au même Wi-Fi :
+          1. Laisser le serveur lancé sur l'ordinateur.
+          2. Trouver l'adresse IPv4 de l'ordinateur avec ipconfig.
+          3. Ouvrir http://ADRESSE-IP-DE-L-ORDINATEUR:8000 sur le téléphone.
+          4. Autoriser Python dans le pare-feu Windows si Windows le demande.
+
+          Cet aperçu n'est pas publié sur l'adresse GitHub Pages principale.
+          EOF
+          echo "Aperçu responsive préparé et contrôlé : $SITE_DIR"
+
+      - name: Publier l'archive d'aperçu comme artefact téléchargeable
+        uses: actions/upload-artifact@v4
+        with:
+          name: UNO-Studio-Responsive-Preview
+          path: ${{ runner.temp }}/uno-studio-responsive-preview/
+          if-no-files-found: error
+          retention-days: 7
