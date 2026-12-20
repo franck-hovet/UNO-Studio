@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UNO Studio V34</title>
+<link rel="icon" type="image/png" href="img/logo.png">
+<link rel="apple-touch-icon" href="img/logo.png">
+<meta name="theme-color" content="#070d18">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="theme-dark">
+<div id="app">
+  <!-- Barre de navigation haute -->
+  <header id="topbar">
+    <button class="nav" data-act="new"><i data-ic="file" data-nav data-sz="22"></i><span>Nouveau</span></button>
+    <button class="nav" data-act="open"><i data-ic="folder_open" data-nav data-sz="22"></i><span>Ouvrir</span></button>
+    <button class="nav" data-act="save"><i data-ic="save" data-nav data-sz="22"></i><span>Enregistrer</span></button>
+    <button class="nav" data-act="undo"><i data-ic="undo" data-nav data-sz="22"></i><span>Annuler</span></button>
+    <button class="nav" data-act="redo"><i data-ic="redo" data-nav data-sz="22"></i><span>Rétablir</span></button>
+    <button class="nav" data-act="libraries"><i data-ic="library" data-nav data-sz="22"></i><span>Bibliothèques</span></button>
+    <button class="nav" data-act="history"><i data-ic="history" data-nav data-sz="22"></i><span>Historique</span></button>
+    <button class="nav" data-act="projects"><i data-ic="folder" data-nav data-sz="22"></i><span>Projets</span></button>
+    <button class="nav" data-act="help"><i data-ic="help" data-nav data-sz="22"></i><span>Aide</span></button>
+    <label class="proj-label">Projet courant :</label>
+    <input id="project-name" value="Mon projet" spellcheck="false">
+    <div class="spacer"></div>
+    <label class="proj-label">Port :</label>
+    <select id="port" title="Port de la carte Arduino (connecteur matériel requis)"><option value="">Aucun port détecté</option></select>
+    <button id="btn-connect" class="top-btn conn"><i data-ic="dot" data-sz="10"></i><span>Déconnecté</span></button>
+    <button id="btn-compile" class="top-btn blue"><i data-ic="gear" data-sz="17"></i><span>Compiler</span></button>
+    <button id="btn-perso" class="top-btn violet" title="Compiler ou téléverser un code Arduino personnalisé, sans utiliser le logigramme"><i data-ic="bolt" data-sz="17"></i><span>PERSO</span></button>
+    <button id="btn-upload" class="top-btn green"><i data-ic="upload" data-sz="17"></i><span>Téléverser</span></button>
+  </header>
+
+  <main id="workspace">
+    <!-- Bibliothèque de blocs -->
+    <aside id="left-panel">
+      <div class="panel-title ctr">BIBLIOTHÈQUE DE BLOCS</div>
+      <div class="search-row"><button id="btn-lib-toggle" class="sq" title="Afficher / masquer la bibliothèque de blocs"><i data-ic="library" data-sz="17"></i></button><input id="lib-search" placeholder="Rechercher un bloc…" spellcheck="false"></div>
+      <div id="lib-list" class="block-list"></div>
+      <div class="lib-actions">
+        <button id="btn-create-custom" class="grow"><i data-ic="plus" data-sz="16"></i><span>Créer un bloc personnalisé</span></button>
+        <button id="btn-dev" class="sq" title="Outils développeur : modifier les blocs intégrés"><i data-ic="gear" data-sz="17"></i></button>
+      </div>
+    </aside>
+    <div class="splitter-v" id="split-left"></div>
+
+    <!-- Centre -->
+    <section id="center">
+      <div class="center-head">
+        <button id="btn-lib-show" class="sq" title="Afficher la bibliothèque de blocs"><i data-ic="library" data-sz="17"></i></button>
+        <div class="panel-title"><i data-ic="grid" data-sz="16"></i><span>ORGANIGRAMME</span></div>
+        <div class="spacer"></div>
+        <button id="btn-select-mode" class="toggle checked" title="Sélection : sélectionner un ou plusieurs blocs. Cliquez à nouveau pour passer en mode Déplacer.">Sélection</button>
+        <button id="btn-dup"><i data-ic="copy" data-sz="16"></i><span>Dupliquer</span></button>
+        <button id="btn-del" class="danger"><i data-ic="trash" data-sz="16"></i><span>Supprimer</span></button>
+        <button id="btn-add"><i data-ic="plus" data-sz="16"></i><span>Bloc</span></button>
+        <button id="btn-align"><i data-ic="align" data-sz="16"></i><span>Aligner</span></button>
+        <button id="btn-fit"><i data-ic="search" data-sz="16"></i><span>Adapter</span></button>
+        <button id="btn-right-toggle" class="sq" title="Afficher / masquer le volet droit (Ctrl+B)"><i data-ic="panel_right" data-sz="17"></i></button>
+      </div>
+      <div id="center-split">
+        <div id="canvas-wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0"></svg><div id="canvas-hint"></div></div>
+        <div class="splitter-h" id="split-code" title="Tirez ici pour régler la hauteur du code généré"></div>
+        <div id="code-box">
+          <div class="code-head"><div class="panel-title small"><i data-ic="chip" data-sz="15"></i><span>CODE ARDUINO GÉNÉRÉ</span></div><div class="spacer"></div><button id="btn-copy">Copier le code</button></div>
+          <pre id="code" spellcheck="false"></pre>
+        </div>
+      </div>
+    </section>
+    <div class="splitter-v" id="split-right"></div>
+
+    <!-- Volet droit -->
+    <aside id="right-panel">
+      <div id="right-info">
+        <div class="props-head"><button id="btn-ai-switch" class="sq lg" title="Ouvrir l’assistant IA (Ctrl+I)"><i data-ic="sparkle" data-sz="19"></i></button><button id="btn-schem" class="sq lg" title="Schéma électronique : ouvrir le générateur (Ctrl+Shift+E)"><i data-ic="bolt" data-sz="19"></i></button><div class="panel-title right"><i data-ic="gear" data-sz="16"></i><span>PROPRIÉTÉS</span></div></div>
+        <fieldset id="props"><legend id="props-title">Aucun bloc sélectionné</legend>
+          <div id="prop-label">Sélectionne un bloc.</div>
+          <button id="btn-edit" disabled><i data-ic="wrench" data-sz="16"></i><span>Modifier</span></button>
+          <button id="btn-del2" disabled><i data-ic="trash" data-sz="16"></i><span>Supprimer</span></button>
+        </fieldset>
+        <div class="row-head"><div class="panel-title small"><i data-ic="puzzle" data-sz="16"></i><span>BLOCS PERSONNALISÉS</span></div><div class="spacer"></div><button id="btn-manage-custom">Gérer</button></div>
+        <div id="custom-list" class="block-list small"></div>
+        <div class="panel-title small mon"><i data-ic="bolt" data-sz="16"></i><span>MONITEUR SÉRIE</span></div>
+        <div class="row2"><button id="btn-refresh-ports">Actualiser</button><button id="btn-serial">Moniteur série</button></div>
+        <pre id="monitor"></pre>
+        <div class="row-send"><input id="serial-input" placeholder="Envoyer un message…"><button id="btn-send-serial">Envoyer</button></div>
+      </div>
+      <div id="right-ai" hidden></div>
+    </aside>
+  </main>
+  <footer id="statusbar"><span id="status">Prêt.</span><span class="spacer"></span><span id="status-right"></span><span class="sb-item" id="sb-project">Projet : Mon projet</span><span class="sb-item">IA : —</span><button id="btn-settings" class="sb-btn"><i data-ic="gear" data-sz="16"></i><span>Paramètres</span></button><button id="btn-fullscreen" class="sb-btn sq2" title="Plein écran sans barre du navigateur (F11)"></button></footer>
+</div>
+<div id="overlay" hidden></div>
+<div id="ctxmenu" hidden></div>
+<input type="file" id="file-input" accept=".unostudio,.json,application/json" hidden>
+
+<script src="js/icons.js"></script>
+<script src="js/blocks-data.js"></script>
+<script src="js/codegen.js"></script>
+<script src="js/wires.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/connectors.js"></script>
+<script src="js/spec-data.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
