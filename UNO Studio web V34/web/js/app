@@ -425,6 +425,16 @@
     // le bouton « 📚 » reste accessible : il est affiché quand la bibliothèque est masquée ; Ctrl+clic sur le titre la masque
   $('#btn-lib-show').onclick = toggleLib; $('#btn-settings').onclick = openSettings; $('#btn-fullscreen').onclick = toggleFullscreen; $('#btn-schem').onclick = openSchematic;
   $('#btn-mobile-right-close').onclick = closeMobileRightPanel;
+  $('#workspace').addEventListener('pointerdown', (e) => {
+    if (document.body.classList.contains('mobile-right-open') && e.target === $('#workspace')) {
+      closeMobileRightPanel();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('mobile-right-open')) {
+      closeMobileRightPanel();
+    }
+  });
 
   const quickActions = $('#mobile-quick-actions');
   const quickActionsButton = $('#btn-mobile-actions');
