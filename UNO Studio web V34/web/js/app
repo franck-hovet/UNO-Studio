@@ -363,7 +363,36 @@
   async function upload() { const c = needs('arduinoCli'); if (!c) return; try { const r = await c.upload({ code: generate(), port: $('#port').value }); status(r.ok ? 'Téléversement réussi.' : 'Échec du téléversement.'); } catch (e) { status('Erreur du connecteur : ' + e.message); } }
   const persoMode = () => needs('arduinoCli');
   const copyCode = () => { navigator.clipboard.writeText(S.lastCode || '').then(() => status('Code copié.'), () => status('Copie impossible : sélectionnez le code manuellement.')); };
-  function toggleRight() { document.body.classList.toggle('right-hidden'); status(document.body.classList.contains('right-hidden') ? 'Volet droit masqué.' : 'Volet droit affiché.'); }
+  function closeMobileRightPanel() {
+    document.body.classList.remove('mobile-right-open');
+    status('Retour à l’organigramme.');
+    requestAnimationFrame(() => editor.updateWires());
+  }
+  function toggleRight() {
+    const phone = window.matchMedia && window.matchMedia('(max-width:560px)').matches;
+    if (phone) {
+      const open = !document.body.classList.contains('mobile-right-open');
+      document.body.classList.toggle('mobile-right-open', open);
+      if (open) {
+        document.body.classList.remove('right-hidden');
+        document.body.dataset.mobileView = 'canvas';
+        $('#right-ai').hidden = true;
+        $('#right-info').hidden = false;
+        showProperties(editor.currentSelection());
+        const nav = $('#mobile-nav');
+        if (nav) nav.querySelectorAll('button[data-mobile-view]').forEach((button) => {
+          const active = button.dataset.mobileView === 'canvas';
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+      }
+      status(open ? 'Volet droit ouvert par-dessus l’organigramme.' : 'Volet droit fermé.');
+      if (!open) requestAnimationFrame(() => editor.updateWires());
+      return;
+    }
+    document.body.classList.toggle('right-hidden');
+    status(document.body.classList.contains('right-hidden') ? 'Volet droit masqué.' : 'Volet droit affiché.');
+  }
   function toggleLib() { document.body.classList.toggle('lib-hidden'); status(document.body.classList.contains('lib-hidden') ? 'Bibliothèque masquée.' : 'Bibliothèque affichée.'); }
   function toggleAI() {
     const ai = $('#right-ai'), inf = $('#right-info'), on = ai.hidden; if (on) { document.body.classList.remove('right-hidden'); }
@@ -395,11 +424,37 @@
   $('#btn-select-mode').onclick = (e) => { const on = !e.currentTarget.classList.contains('checked'); e.currentTarget.classList.toggle('checked', on); e.currentTarget.textContent = on ? 'Sélection' : 'Déplacer'; editor.moveMode = !on; status(on ? 'Mode sélection activé.' : 'Mode déplacement : encadrez plusieurs blocs puis faites-les glisser ensemble.'); };
     // le bouton « 📚 » reste accessible : il est affiché quand la bibliothèque est masquée ; Ctrl+clic sur le titre la masque
   $('#btn-lib-show').onclick = toggleLib; $('#btn-settings').onclick = openSettings; $('#btn-fullscreen').onclick = toggleFullscreen; $('#btn-schem').onclick = openSchematic;
+  $('#btn-mobile-right-close').onclick = closeMobileRightPanel;
+
+  const quickActions = $('#mobile-quick-actions');
+  const quickActionsButton = $('#btn-mobile-actions');
+  const quickActionsMenu = $('#mobile-actions-menu');
+  if (quickActions && quickActionsButton && quickActionsMenu) {
+    const closeQuickActions = () => {
+      quickActionsMenu.hidden = true;
+      quickActionsButton.setAttribute('aria-expanded', 'false');
+    };
+    quickActionsButton.addEventListener('click', () => {
+      quickActionsMenu.hidden = !quickActionsMenu.hidden;
+      quickActionsButton.setAttribute('aria-expanded', String(!quickActionsMenu.hidden));
+    });
+    quickActionsMenu.addEventListener('click', (e) => {
+      const action = e.target.closest('[data-mobile-action]');
+      if (!action) return;
+      const target = document.getElementById(action.dataset.mobileAction);
+      closeQuickActions();
+      if (target) target.click();
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!quickActions.contains(e.target)) closeQuickActions();
+    });
+  }
 
   // Navigation tactile : les panneaux sont présentés un par un sur téléphone et tablette.
   const mobileNav = $('#mobile-nav');
   if (mobileNav) {
     const setMobileView = (view) => {
+      if (view !== 'canvas') document.body.classList.remove('mobile-right-open');
       document.body.dataset.mobileView = view;
       mobileNav.querySelectorAll('button[data-mobile-view]').forEach((button) => {
         const active = button.dataset.mobileView === view;
