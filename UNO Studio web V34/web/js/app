@@ -377,7 +377,15 @@
   document.addEventListener('fullscreenchange', () => { $('#btn-fullscreen').innerHTML = fsIcon(!!document.fullscreenElement); $('#btn-fullscreen').title = document.fullscreenElement ? 'Quitter le plein écran (F11)' : 'Plein écran (F11)'; });
   // ---------- liaison avec l'interface ----------
   const act = { new: newProject, open: openFile, save: saveToFile, undo, redo, libraries: () => needs('libraries'), history: openHistory, projects: openProjects, help: openHelp };
-  document.querySelectorAll('#topbar .nav').forEach((b) => b.addEventListener('click', () => act[b.dataset.act]()));
+  document.querySelectorAll('#topbar .nav').forEach((b) => {
+    const label = b.querySelector('span');
+    if (label) {
+      const name = label.textContent.trim();
+      b.setAttribute('aria-label', name);
+      if (!b.title) b.title = name;
+    }
+    b.addEventListener('click', () => act[b.dataset.act]());
+  });
   $('#btn-compile').title = 'Compiler'; $('#btn-upload').title = 'Téléverser';
   $('#btn-compile').onclick = compile; $('#btn-upload').onclick = upload; $('#btn-perso').onclick = persoMode;
   $('#btn-connect').onclick = () => needs('serial'); $('#btn-serial').onclick = () => needs('serial'); $('#btn-refresh-ports').onclick = () => needs('serial'); $('#btn-send-serial').onclick = () => needs('serial');
