@@ -211,3 +211,53 @@ body.theme-light ::-webkit-scrollbar-thumb{background:#94a3b8;background-clip:pa
 .h2{font-weight:700;font-size:13.5px;margin-top:6px}.h3{font-weight:700}.para{white-space:pre-wrap;line-height:1.5}
 .dlg .btns .left-btn{margin-right:auto}
 .page .note{background:rgba(234,179,8,.12);border:1px solid rgba(234,179,8,.5);border-radius:6px;padding:8px 10px}
+
+/* ====== Adaptation de la barre supérieure aux fenêtres plus étroites ====== */
+#topbar{min-width:0;overflow:hidden}
+#topbar>.spacer{min-width:0;flex:1 1 4px}
+#topbar .proj-label{display:none}
+#topbar .nav{flex:0 1 clamp(32px,4.2vw,58px);width:clamp(32px,4.2vw,58px);min-width:0;padding:0 3px}
+#topbar .nav span{display:block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#project-name{flex:0 1 clamp(76px,10vw,130px);width:clamp(76px,10vw,130px);min-width:60px}
+#port{flex:0 1 clamp(68px,9vw,112px);width:clamp(68px,9vw,112px);min-width:56px}
+#topbar .top-btn{flex:0 1 clamp(56px,7.2vw,88px);width:auto;min-width:0;max-width:92px;margin-left:2px;padding:0 7px;gap:4px}
+#topbar .top-btn i{flex:none}
+#topbar .top-btn span{display:block;flex:1 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+@media (max-width:900px){
+  #topbar{gap:2px;padding-left:6px;padding-right:6px}
+  #topbar .nav{flex-basis:clamp(28px,3.8vw,36px);width:clamp(28px,3.8vw,36px);padding:0 1px}
+  #topbar .nav i{width:19px!important;height:19px!important}
+  #project-name{flex-basis:clamp(62px,9vw,88px);width:clamp(62px,9vw,88px);min-width:52px;padding-left:4px;padding-right:4px}
+  #port{flex-basis:clamp(58px,8vw,78px);width:clamp(58px,8vw,78px);min-width:50px;padding-left:3px;padding-right:3px}
+  #topbar .top-btn{flex-basis:clamp(52px,7.2vw,68px);padding-left:5px;padding-right:5px;gap:3px}
+  #topbar .top-btn span{font-size:11px}
+}
+
+@media (max-width:640px){
+  #topbar{gap:2px;padding-left:4px;padding-right:4px}
+  #topbar .nav{flex:0 0 25px;width:25px;height:44px;padding:0}
+  #topbar .nav i{width:17px!important;height:17px!important}
+  #topbar .nav span{font-size:9px}
+  #project-name{flex:0 1 54px;width:54px;min-width:42px;font-size:10px;padding:0 3px}
+  #port{flex:0 1 52px;width:52px;min-width:44px;font-size:10px;padding:0 2px}
+  #topbar .top-btn{flex:0 1 54px;max-width:60px;min-width:0;padding:0 4px;gap:2px}
+  #topbar .top-btn i{width:14px!important;height:14px!important}
+  #topbar .top-btn span{font-size:10px}
+  #topbar #btn-connect{flex:0 0 28px;width:28px;padding:0}
+  #topbar #btn-connect span{display:none}
+}
+
+/* Les familles de la bibliothèque se replient au clic ou au clavier. */
+.block-list .hdr{cursor:pointer;user-select:none}
+.block-list .hdr:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.block-list .item.category-collapsed{display:none}
+
+@media (max-width:560px){
+  #topbar .nav{flex:0 0 22px;width:22px}
+  #topbar .nav i{width:15px!important;height:15px!important}
+  #project-name{flex-basis:48px;width:48px;min-width:38px}
+  #port{flex-basis:46px;width:46px;min-width:40px}
+  #topbar .top-btn{flex-basis:50px}
+  #topbar #btn-connect{flex-basis:26px;width:26px}
+}
