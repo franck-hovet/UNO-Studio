@@ -440,13 +440,36 @@
   const quickActionsButton = $('#btn-mobile-actions');
   const quickActionsMenu = $('#mobile-actions-menu');
   if (quickActions && quickActionsButton && quickActionsMenu) {
+    // Le menu est déplacé sous body : il ne sera plus coupé par le défilement horizontal de .center-head.
+    document.body.appendChild(quickActionsMenu);
+    quickActionsMenu.style.position = 'fixed';
+    quickActionsMenu.style.left = '0px';
+    quickActionsMenu.style.right = 'auto';
+
     const closeQuickActions = () => {
       quickActionsMenu.hidden = true;
       quickActionsButton.setAttribute('aria-expanded', 'false');
     };
-    quickActionsButton.addEventListener('click', () => {
-      quickActionsMenu.hidden = !quickActionsMenu.hidden;
-      quickActionsButton.setAttribute('aria-expanded', String(!quickActionsMenu.hidden));
+    const positionQuickActions = () => {
+      if (quickActionsMenu.hidden) return;
+      const anchor = quickActionsButton.getBoundingClientRect();
+      const menuRect = quickActionsMenu.getBoundingClientRect();
+      const width = menuRect.width || 160;
+      const height = menuRect.height || 132;
+      const left = Math.max(8, Math.min(anchor.right - width, window.innerWidth - width - 8));
+      let top = anchor.bottom + 7;
+      if (top + height > window.innerHeight - 8) top = anchor.top - height - 7;
+      top = Math.max(8, Math.min(top, window.innerHeight - height - 8));
+      quickActionsMenu.style.left = left + 'px';
+      quickActionsMenu.style.top = top + 'px';
+    };
+    quickActionsButton.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const open = quickActionsMenu.hidden;
+      quickActionsMenu.hidden = !open;
+      quickActionsButton.setAttribute('aria-expanded', String(open));
+      if (open) positionQuickActions();
     });
     quickActionsMenu.addEventListener('click', (e) => {
       const action = e.target.closest('[data-mobile-action]');
@@ -456,8 +479,13 @@
       if (target) target.click();
     });
     document.addEventListener('pointerdown', (e) => {
-      if (!quickActions.contains(e.target)) closeQuickActions();
+      if (!quickActionsButton.contains(e.target) && !quickActionsMenu.contains(e.target)) closeQuickActions();
     });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeQuickActions();
+    });
+    window.addEventListener('resize', positionQuickActions);
+    window.addEventListener('scroll', positionQuickActions, true);
   }
 
   // Navigation tactile : les panneaux sont présentés un par un sur téléphone et tablette.
