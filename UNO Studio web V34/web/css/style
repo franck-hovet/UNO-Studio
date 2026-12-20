@@ -214,7 +214,7 @@ body.theme-light ::-webkit-scrollbar-thumb{background:#94a3b8;background-clip:pa
 
 /* ====== Adaptation de la barre supérieure aux fenêtres plus étroites ====== */
 #topbar{min-width:0;overflow:hidden}
-#topbar>.spacer{min-width:8px;flex:0 0 clamp(8px,1vw,16px)}
+#topbar>.spacer{min-width:0;flex:1 1 4px}
 #topbar .proj-label{display:none}
 #topbar .nav{flex:0 1 clamp(32px,4.2vw,58px);width:clamp(32px,4.2vw,58px);min-width:0;padding:0 3px}
 #topbar .nav span{display:block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -473,4 +473,122 @@ body.theme-light ::-webkit-scrollbar-thumb{background:#94a3b8;background-clip:pa
   #mobile-nav button .ico{width:16px;height:16px}
   #mobile-nav button span{font-size:9px}
   #statusbar{flex-basis:24px;height:24px;min-height:24px}
+}
+
+
+/* ===== Ajustements demandés : barre Arduino à droite et menus tactiles ===== */
+#mobile-quick-actions{display:none}
+#mobile-right-header{display:none}
+
+@media (min-width:901px){
+  /* Les commandes Arduino forment un groupe ancré au bord droit de la barre. */
+  #topbar>.spacer{flex:1 1 auto;min-width:18px}
+  #topbar #port,
+  #topbar #btn-connect,
+  #topbar #btn-compile,
+  #topbar #btn-perso,
+  #topbar #btn-upload{flex-shrink:0}
+}
+
+@media (max-width:560px){
+  /* Bloc, Aligner et Adapter restent disponibles via un unique petit bouton. */
+  #center-head #btn-add,
+  #center-head #btn-align,
+  #center-head #btn-fit{display:none!important}
+  #mobile-quick-actions{
+    display:block;
+    position:relative;
+    flex:0 0 28px;
+    width:28px;
+    height:28px;
+  }
+  #mobile-quick-actions #btn-mobile-actions{
+    display:flex;
+    width:28px;
+    min-width:28px;
+    height:28px;
+    min-height:28px;
+    padding:0;
+    border-radius:50%;
+    font-size:19px;
+    line-height:1;
+    font-weight:800;
+    align-items:center;
+    justify-content:center;
+  }
+  #mobile-actions-menu{
+    position:absolute;
+    top:calc(100% + 7px);
+    right:0;
+    z-index:30;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    min-width:148px;
+    padding:6px;
+    border:1px solid var(--field-line);
+    border-radius:9px;
+    background:var(--dlg);
+    box-shadow:0 10px 26px rgba(0,0,0,.42);
+  }
+  #mobile-actions-menu[hidden]{display:none!important}
+  #mobile-actions-menu button{
+    display:flex;
+    width:100%;
+    min-height:36px;
+    justify-content:flex-start;
+    padding:0 10px;
+    border-radius:6px;
+    text-align:left;
+  }
+
+  /* Le volet de droite se superpose à l'organigramme, sans changer d'onglet. */
+  #mobile-right-header{
+    display:none;
+    flex:0 0 auto;
+    padding:0 0 9px;
+    border-bottom:1px solid var(--top-line);
+    margin-bottom:9px;
+  }
+  #mobile-right-header button{
+    width:100%;
+    min-height:38px;
+    justify-content:flex-start;
+    padding:0 11px;
+  }
+  body.mobile-right-open #workspace::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:20;
+    background:rgba(2,6,14,.48);
+    pointer-events:none;
+  }
+  body.mobile-right-open #workspace #right-panel{
+    display:flex!important;
+    position:absolute;
+    z-index:21;
+    top:0;
+    right:0;
+    bottom:0;
+    left:auto;
+    width:min(92vw,390px)!important;
+    max-width:100%;
+    min-width:0;
+    flex:0 0 auto;
+    flex-direction:column;
+    overflow:auto;
+    padding:10px!important;
+    background:var(--panel);
+    border-left:1px solid var(--top-line);
+    box-shadow:-12px 0 32px rgba(0,0,0,.35);
+  }
+  body.mobile-right-open #mobile-right-header{display:flex}
+  body.mobile-right-open #right-info{
+    display:flex!important;
+    flex-direction:column;
+    min-height:0;
+  }
+  body.mobile-right-open #right-ai:not([hidden]){display:block}
+  body.mobile-right-open #right-ai[hidden]{display:none}
 }
