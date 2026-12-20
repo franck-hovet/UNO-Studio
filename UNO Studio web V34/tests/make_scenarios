@@ -1,0 +1,53 @@
+import json, random
+random.seed(33)
+B=json.load(open('../web/data/blocks.json',encoding='utf-8'))
+kinds=list(B['DEFAULTS'].keys())+['custom','servo']
+cat_of={}
+for c,l in B['CATS'].items():
+    for t,k in l: cat_of[k]=(t,c)
+VALS=['3','12','A2','x','','7.5','HIGH','LOW','Bonjour é','1,5','255','0','A0','10']
+NUM=['3','12','7.5','255','0','10','100']
+def mk_node(i,used):
+    kind=random.choice(kinds)
+    title,cat=cat_of.get(kind,('Bloc perso','PERSONNALISÉ'))
+    p=dict(B['DEFAULTS'].get(kind,{}))
+    if kind=='custom': p={'description':'Mon bloc'}
+    if kind=='servo': p={'broche':'9','angle':'90'}
+    for k in list(p):
+        if random.random()<0.3:
+            if k in B['PARAM_OPTIONS']: p[k]=random.choice(B['PARAM_OPTIONS'][k])
+            elif k=='resistance': p[k]=random.choice(NUM+[''])
+            elif k=='fois': p[k]=random.choice(['3','0','2.9','x','','1,5','-4'])
+            else: p[k]=random.choice(VALS)
+    while True:
+        x=random.randrange(0,600,10); y=random.randrange(0,400,10)
+        if (x,y) not in used: used.add((x,y)); break
+    code='digitalWrite(13,HIGH);\ndelay(5);' if kind=='custom' else ''
+    return {'title':title,'kind':kind,'cat':cat,'params':p,'code':code,'color':None,'x':x,'y':y}
+scs=[]
+# 1) un bloc seul pour chaque type
+for k in kinds:
+    used=set(); n=mk_node(0,used); 
+    title,cat=cat_of.get(k,('Bloc perso','PERSONNALISÉ'))
+    n.update({'kind':k,'title':title,'cat':cat,'params':dict(B['DEFAULTS'].get(k,{})) if k not in('custom','servo') else n['params']})
+    scs.append({'nodes':[n],'connections':[],'repeat_groups':[]})
+# 2) graphes aléatoires
+for s in range(600):
+    used=set(); N=random.randint(2,9)
+    nodes=[mk_node(i,used) for i in range(N)]
+    con=[]
+    for _ in range(random.randint(0,N+2)):
+        a=random.randrange(N); b=random.randrange(N)
+        if a==b and random.random()<0.9: continue
+        br='out'
+        if nodes[a]['kind']=='if_else': br=random.choice(['oui','non','out'])
+        elif random.random()<0.05: br='oui'
+        con.append({'a':a,'b':b,'branch':br})
+    rg=[]
+    for i,n in enumerate(nodes):
+        if n['kind']=='repeat' and random.random()<0.7:
+            others=[j for j in range(N) if j!=i]
+            if others: rg.append({'repeat_index':i,'group_indexes':random.sample(others,random.randint(1,len(others)))})
+    scs.append({'nodes':nodes,'connections':con,'repeat_groups':rg})
+json.dump(scs,open('scenarios.json','w',encoding='utf-8'),ensure_ascii=False)
+print(len(scs))
