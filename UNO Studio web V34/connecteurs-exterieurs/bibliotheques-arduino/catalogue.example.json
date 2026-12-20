@@ -1,0 +1,3 @@
+{ "libraries": [
+  { "name": "Servo", "version": "", "author": "Arduino", "sentence": "Exemple de structure — à remplacer par un vrai catalogue", "url": "", "headers": ["Servo.h"] }
+] }
