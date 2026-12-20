@@ -1,67 +1,29 @@
-name: Publier UNO Studio Web (GitHub Pages)
-
-on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'UNO Studio web V34/**'
-      - '.github/workflows/pages.yml'
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    steps:
-      - name: Récupérer le dépôt
-        uses: actions/checkout@v4
-
-      - name: Vérifier les fichiers du projet V34
-        shell: bash
-        run: |
-          PROJECT_DIR="UNO Studio web V34"
-
-          test -f "$PROJECT_DIR/web/index.html" || {
-            echo "ERREUR : fichier introuvable : $PROJECT_DIR/web/index.html"
-            echo "Vérifie que le dossier web se trouve bien dans UNO Studio web V34."
-            exit 1
-          }
-
-          test -f "$PROJECT_DIR/web/css/style.css"
-          test -f "$PROJECT_DIR/web/js/app.js"
-
-          for f in "$PROJECT_DIR"/web/js/*.js; do
-            node --check "$f"
-          done
-
-      - name: Configurer GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Préparer le site depuis UNO Studio web V34
+      - name: Préparer le site à publier
         shell: bash
+        env:
+          SITE_DIR: ${{ steps.detect_site.outputs.site_dir }}
         run: |
+          mkdir -p _site
+          cp -a "$SITE_DIR/." _site/
+
           PROJECT_DIR="UNO Studio web V34"
-          mkdir _site
-          cp -a "$PROJECT_DIR/web/." _site/
+          CONNECTORS_DIR=""
 
           if [ -d "$PROJECT_DIR/connecteurs-exterieurs" ]; then
-            cp -a "$PROJECT_DIR/connecteurs-exterieurs" _site/
+            CONNECTORS_DIR="$PROJECT_DIR/connecteurs-exterieurs"
+          elif [ -d "$(dirname "$SITE_DIR")/connecteurs-exterieurs" ]; then
+            CONNECTORS_DIR="$(dirname "$SITE_DIR")/connecteurs-exterieurs"
+          fi
+
+          if [ -n "$CONNECTORS_DIR" ] && \
+             [ "$(realpath "$CONNECTORS_DIR")" != "$(realpath "$SITE_DIR/connecteurs-exterieurs" 2>/dev/null || true)" ]; then
+            cp -a "$CONNECTORS_DIR" _site/
           fi
 
           touch _site/.nojekyll
+          test -f _site/index.html
 
       - name: Créer l'artefact GitHub Pages
         uses: actions/upload-pages-artifact@v4
