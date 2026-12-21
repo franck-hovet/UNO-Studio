@@ -1,34 +1,223 @@
-name: Publier UNO Studio Web (GitHub Pages)
+
+name: Publier UNO Studio Web V34
+
 on:
   push:
-    branches: [ main, web-conversion ]
+    branches:
+      - main
+    paths:
+      - 'UNO Studio web V34/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 concurrency:
-  group: pages
+  group: github-pages
   cancel-in-progress: true
+
 jobs:
-  deploy:
+
+  # ==========================================
+  # JOB 1 : BUILD - Préparer le site
+  # ==========================================
+
+  build:
     runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Extraire, contrôler et préparer UNO Studio Web V34
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PROJECT_DIR="UNO Studio web V34"
+          SOURCE_ARCHIVE="$PROJECT_DIR/UNO-Studio-Web-V34-source.zip"
+          BUILD_ROOT="$RUNNER_TEMP/uno-studio-v34-source"
+
+          mkdir -p "$BUILD_ROOT" _site
+
+          # Source prioritaire : archive V34 complète.
+          if [ -f "$SOURCE_ARCHIVE" ]; then
+
+            echo "Archive source trouvée : $SOURCE_ARCHIVE"
+
+            unzip -tq "$SOURCE_ARCHIVE"
+            unzip -q -o "$SOURCE_ARCHIVE" -d "$BUILD_ROOT"
+
+            WEB_DIR="$BUILD_ROOT/web"
+            CONNECTORS_DIR="$BUILD_ROOT/connecteurs-exterieurs"
+
+          else
+
+            # Compatibilité avec le dossier web extrait.
+            echo "Archive source absente ; utilisation du dossier web extrait."
+
+            WEB_DIR="$PROJECT_DIR/web"
+            CONNECTORS_DIR="$PROJECT_DIR/connecteurs-exterieurs"
+
+            # Rattrapage des extensions.
+            if [ ! -f "$WEB_DIR/index.html" ] && [ -f "$WEB_DIR/index" ]; then
+              cp "$WEB_DIR/index" "$WEB_DIR/index.html"
+              echo "web/index -> web/index.html"
+            fi
+
+            if [ ! -f "$WEB_DIR/js/app.js" ] && [ -f "$WEB_DIR/js/app" ]; then
+              cp "$WEB_DIR/js/app" "$WEB_DIR/js/app.js"
+              echo "web/js/app -> web/js/app.js"
+            fi
+
+            if [ ! -f "$WEB_DIR/css/style.css" ]; then
+
+              STYLE_SOURCE="$(find "$PROJECT_DIR" -type f \( -name 'style.css' -o -name 'style' \) -print -quit || true)"
+
+              if [ -n "$STYLE_SOURCE" ]; then
+                mkdir -p "$WEB_DIR/css"
+                cp "$STYLE_SOURCE" "$WEB_DIR/css/style.css"
+                echo "Feuille CSS récupérée : $STYLE_SOURCE"
+              fi
+
+            fi
+          fi
+
+          # Vérification des fichiers indispensables.
+          required_files=(
+            "$WEB_DIR/index.html"
+            "$WEB_DIR/css/style.css"
+            "$WEB_DIR/js/app.js"
+            "$WEB_DIR/js/icons.js"
+            "$WEB_DIR/js/blocks-data.js"
+            "$WEB_DIR/js/codegen.js"
+            "$WEB_DIR/js/wires.js"
+            "$WEB_DIR/js/editor.js"
+            "$WEB_DIR/js/connectors.js"
+            "$WEB_DIR/js/spec-data.js"
+            "$WEB_DIR/js/settings.js"
+            "$WEB_DIR/data/blocks.json"
+            "$WEB_DIR/data/v34-spec.json"
+            "$WEB_DIR/img/logo.png"
+            "$CONNECTORS_DIR/README.md"
+          )
+
+          missing=0
+
+          for file in "${required_files[@]}"; do
+            if [ ! -f "$file" ]; then
+              echo "::error file=$file::Fichier V34 manquant : $file"
+              missing=1
+            fi
+          done
+
+          if [ "$missing" -ne 0 ]; then
+            echo "Publication annulée : fichiers indispensables manquants."
+            find "$PROJECT_DIR" -maxdepth 5 -type f -print | sort
+            exit 1
+          fi
+
+          echo "Tous les fichiers nécessaires sont présents."
+
+          # Vérification de la syntaxe JavaScript.
+          while IFS= read -r -d '' file; do
+            echo "Vérification JavaScript : $file"
+            node --check "$file"
+          done < <(find "$WEB_DIR/js" -maxdepth 1 -type f -name '*.js' -print0)
+
+          # Vérification JSON.
+          python3 -m json.tool "$WEB_DIR/data/blocks.json" > /dev/null
+          python3 -m json.tool "$WEB_DIR/data/v34-spec.json" > /dev/null
+
+          # Vérification des ressources HTML locales.
+          WEB_DIR="$WEB_DIR" python3 - <<'PY'
+          import os
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          root = Path(os.environ["WEB_DIR"])
+
+          class Refs(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.refs = []
+
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+
+                  for key in ("src", "href"):
+                      value = attrs.get(key)
+
+                      if value and not value.startswith(
+                          ("http://", "https://", "data:", "#",
+                           "javascript:", "mailto:")
+                      ):
+                          self.refs.append(
+                              value.split("?", 1)[0].split("#", 1)[0]
+                          )
+
+          parser = Refs()
+          parser.feed((root / "index.html").read_text(encoding="utf-8"))
+
+          missing = [
+              value for value in parser.refs
+              if not (root / value).is_file()
+          ]
+
+          if missing:
+              raise SystemExit(
+                  "Ressources locales absentes : " + ", ".join(missing)
+              )
+
+          print(f"Ressources HTML vérifiées : {len(parser.refs)} OK")
+          PY
+
+          # Préparation du site.
+          cp -a "$WEB_DIR/." _site/
+          cp -a "$CONNECTORS_DIR" _site/connecteurs-exterieurs
+
+          touch _site/.nojekyll
+
+          # Vérification finale.
+          test -f _site/index.html
+          test -f _site/css/style.css
+          test -f _site/js/app.js
+          test -f _site/connecteurs-exterieurs/README.md
+
+          echo "Site prêt à publier."
+
+          find _site -type f -print | sort
+
+      - name: Configurer GitHub Pages
+        uses: actions/configure-pages@v5
+
+      # IMPORTANT : création de l'artefact dans le JOB BUILD.
+      - name: Créer l'artefact GitHub Pages
+        uses: actions/upload-pages-artifact@v4
+        with:
+          name: github-pages
+          path: _site
+          retention-days: 1
+          include-hidden-files: true
+
+
+  # ==========================================
+  # JOB 2 : DEPLOY - Publier le site
+  # ==========================================
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Vérifier la syntaxe JavaScript
-        run: for f in web/js/*.js; do node --check "$f"; done
-      - name: Préparer le site (dossier web/ + connecteurs)
-        run: |
-          mkdir _site
-          cp -r web/* _site/
-          mkdir _site/connecteurs-exterieurs && cp -r connecteurs-exterieurs/* _site/connecteurs-exterieurs/
-          touch _site/.nojekyll
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      - id: deployment
+
+      - name: Publier UNO Studio Web V34
+        id: deployment
         uses: actions/deploy-pages@v4
