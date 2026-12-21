@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "V33_main.py"
+      - "V*_main.py"
       - ".github/workflows/build-windows.yml"
 
 permissions:
@@ -18,6 +18,66 @@ jobs:
     steps:
       - name: Recuperer le code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detecter automatiquement la version
+        shell: pwsh
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          $candidates = @()
+
+          # Sur un push, rechercher les fichiers V<number>_main.py modifies.
+          if ($env:EVENT_NAME -eq "push" -and
+              $env:BEFORE_SHA -and
+              $env:BEFORE_SHA -notmatch '^0+$') {
+
+              $changedFiles = @(git diff --name-only $env:BEFORE_SHA $env:CURRENT_SHA)
+
+              foreach ($path in $changedFiles) {
+                  if ($path -match '(^|/)V(?<version>\d+)_main\.py$' -and
+                      (Test-Path -LiteralPath $path)) {
+
+                      $candidates += [PSCustomObject]@{
+                          Path = $path
+                          Version = [int]$Matches.version
+                      }
+                  }
+              }
+          }
+
+          # Si aucun fichier modifie n'a ete trouve,
+          # rechercher la version numerique la plus elevee du depot.
+          if ($candidates.Count -eq 0) {
+
+              $files = Get-ChildItem -Path . -File -Filter "V*_main.py"
+
+              foreach ($file in $files) {
+                  if ($file.Name -match '^V(?<version>\d+)_main\.py$') {
+
+                      $candidates += [PSCustomObject]@{
+                          Path = $file.Name
+                          Version = [int]$Matches.version
+                      }
+                  }
+              }
+          }
+
+          if ($candidates.Count -eq 0) {
+              throw "Aucun fichier V<number>_main.py n'a ete trouve."
+          }
+
+          $selected = $candidates |
+              Sort-Object Version -Descending |
+              Select-Object -First 1
+
+          Write-Host "Version detectee : V$($selected.Version)"
+          Write-Host "Fichier source : $($selected.Path)"
+
+          "MAIN_FILE=$($selected.Path)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Installer Python
         uses: actions/setup-python@v7
@@ -31,11 +91,11 @@ jobs:
 
       - name: Compiler la version portable
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --onedir --name UNO_Studio --hidden-import serial.tools.list_ports --distpath dist/portable --workpath build/portable --specpath build/portable V33_main.py
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name UNO_Studio --hidden-import serial.tools.list_ports --distpath dist/portable --workpath build/portable --specpath build/portable "$env:MAIN_FILE"
 
       - name: Compiler la version EXE unique
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --onefile --name UNO_Studio_Standalone --hidden-import serial.tools.list_ports --distpath dist/standalone --workpath build/standalone --specpath build/standalone V33_main.py
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --name UNO_Studio_Standalone --hidden-import serial.tools.list_ports --distpath dist/standalone --workpath build/standalone --specpath build/standalone "$env:MAIN_FILE"
 
       - name: Publier la version portable
         uses: actions/upload-artifact@v7
