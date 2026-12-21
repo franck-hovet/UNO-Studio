@@ -1,14 +1,30 @@
 // UNO Studio V34 — connexion Google + sauvegarde privée des projets dans Cloud Firestore.
-// SDK modulaire Firebase chargé directement depuis le CDN : aucun build npm requis.
+// La session Firebase est partagée par le bouton de compte, Mes projets et Enregistrer.
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+
 import {
-  getAuth, GoogleAuthProvider, onAuthStateChanged, setPersistence,
-  browserLocalPersistence, signInWithPopup, getRedirectResult, signOut
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  setPersistence,
+  browserLocalPersistence,
+  signInWithPopup,
+  getRedirectResult,
+  signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
 import {
-  getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc,
-  serverTimestamp, query, orderBy, limit, writeBatch
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  query,
+  orderBy,
+  limit,
+  writeBatch
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -21,13 +37,15 @@ const firebaseConfig = {
   measurementId: "G-6QNHLQYJ6Q"
 };
 
-const app = initializeApp(firebaseConfig, "uno-studio-web-auth");
+const app = initializeApp(appConfig, "uno-studio-web-auth");
 const auth = getAuth(app);
 const db = getFirestore(app);
+
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
 const $ = (id) => document.getElementById(id);
+
 const button = $("btn-google-auth");
 const icon = $("google-auth-icon");
 const avatar = $("google-auth-avatar");
@@ -38,6 +56,10 @@ const name = $("google-auth-name");
 const email = $("google-auth-email");
 const switchButton = $("btn-google-switch");
 const signOutButton = $("btn-google-signout");
+
+// Une seule source de vérité : le même objet utilisateur alimente le badge,
+// Mes projets et les opérations Firestore. Ne pas relire auth.currentUser
+// dans les fonctions métier pendant que Firebase propage un changement d'état.
 
 let currentUser = null;
 let firstAuthState = true;
@@ -91,7 +113,7 @@ function describeError(error) {
       "Trop de tentatives. Réessaie un peu plus tard.",
 
     "permission-denied":
-      "Firestore refuse l'accès. Vérifie que les règles Firestore du correctif sont publiées.",
+      "Firestore refuse l'accès. Vérifie que les règles Firestore sont publiées.",
 
     "failed-precondition":
       "Cloud Firestore n'est pas initialisé ou sa configuration est incomplète.",
@@ -150,7 +172,10 @@ function renderUser(user) {
     button.title =
       `${displayName}${currentUser.email ? " — " + currentUser.email : ""}`;
 
-    button.setAttribute("aria-label", `Compte Google : ${displayName}`);
+    button.setAttribute(
+      "aria-label",
+      `Compte Google : ${displayName}`
+    );
 
   } else {
     if (name) name.textContent = "Aucun compte connecté";
@@ -161,10 +186,17 @@ function renderUser(user) {
     }
 
     button.title = "Se connecter avec Google";
-    button.setAttribute("aria-label", "Se connecter avec Google");
+
+    button.setAttribute(
+      "aria-label",
+      "Se connecter avec Google"
+    );
 
     closeMenu();
   }
+
+  // Les composants UNO Studio sont prévenus immédiatement,
+  // avec le même état de connexion.
 
   window.dispatchEvent(new CustomEvent("uno-auth-state-changed", {
     detail: {
@@ -178,9 +210,8 @@ function renderUser(user) {
   }));
 }
 
-// IMPORTANT : attendre la mise en place de la persistance AVANT d'observer l'état initial.
-// Sinon l'interface peut afficher le compte connecté alors que « Mes projets » lit encore
-// auth.currentUser === null pendant la restauration de la session.
+// La persistance est configurée AVANT l'abonnement.
+// ready attend le premier état authentifié/restauré communiqué par Firebase.
 
 const persistenceReady = setPersistence(
   auth,
@@ -190,16 +221,18 @@ const persistenceReady = setPersistence(
     "UNO Studio : la persistance locale n'a pas pu être définie.",
     error
   );
+
+  // Ne pas empêcher l'application de fonctionner si le navigateur
+  // interdit cette persistance ; l'observateur Firebase reste la source de vérité.
 });
 
 if (button) button.disabled = true;
 
 persistenceReady.then(() => {
-  onAuthStateChanged(auth, (user) => {
-    currentUser = user || null;
-    renderUser(currentUser);
 
-    // ready ne se résout qu'après la restauration effective de la session locale.
+  onAuthStateChanged(auth, (user) => {
+    renderUser(user);
+
     if (firstAuthState) {
       firstAuthState = false;
       resolveAuthReady(currentUser);
@@ -219,7 +252,6 @@ persistenceReady.then(() => {
     setNotice(describeError(error));
   });
 
-  // Compatibilité avec une éventuelle connexion par redirection d'une ancienne version.
   getRedirectResult(auth).catch((error) => {
     console.error(
       "UNO Studio — retour de connexion Google :",
@@ -230,14 +262,33 @@ persistenceReady.then(() => {
   });
 });
 
+async function getReadyUser() {
+  await ready;
+  return currentUser;
+}
+
+function applySignedInUser(user) {
+  // La résolution du popup peut précéder d'un court instant
+  // le callback onAuthStateChanged.
+
+  if (user && currentUser?.uid !== user.uid) {
+    renderUser(user);
+  }
+
+  return currentUser || user || null;
+}
+
 function startGooglePopup(sourceButton = button) {
-  if (!sourceButton) return;
+  if (!sourceButton) {
+    return Promise.reject(
+      new Error("Bouton de connexion introuvable.")
+    );
+  }
 
   sourceButton.disabled = true;
   setNotice("Ouverture de la connexion Google…");
 
-  // Appeler signInWithPopup immédiatement dans le clic/toucher utilisateur.
-  // Aucun await ni détection mobile préalable.
+  // Appel immédiat dans le clic/toucher utilisateur.
   let operation;
 
   try {
@@ -246,17 +297,19 @@ function startGooglePopup(sourceButton = button) {
   } catch (error) {
     sourceButton.disabled = false;
     setNotice(describeError(error));
-    return;
+    return Promise.reject(error);
   }
 
-  operation.then((result) => {
+  return operation.then((result) => {
+    const user = applySignedInUser(result.user);
+
     setNotice(
       `Connecté avec Google : ${
-        result.user.email ||
-        result.user.displayName ||
-        "compte"
+        user.email || user.displayName || "compte"
       }`
     );
+
+    return user;
 
   }).catch((error) => {
     console.error(
@@ -265,6 +318,7 @@ function startGooglePopup(sourceButton = button) {
     );
 
     setNotice(describeError(error));
+    throw error;
 
   }).finally(() => {
     sourceButton.disabled = false;
@@ -277,24 +331,27 @@ Promise.all([persistenceReady, ready]).finally(() => {
 
 if (button) {
   button.addEventListener("click", () => {
+
     if (!currentUser) {
-      startGooglePopup(button);
+      startGooglePopup(button).catch(() => {});
       return;
     }
 
     const open = menu.hidden;
+
     menu.hidden = !open;
 
-    button.setAttribute("aria-expanded", String(open));
+    button.setAttribute(
+      "aria-expanded",
+      String(open)
+    );
   });
 }
 
 if (switchButton) {
   switchButton.addEventListener("click", () => {
     closeMenu();
-
-    // prompt=select_account affiche les comptes Google mémorisés.
-    startGooglePopup(switchButton);
+    startGooglePopup(switchButton).catch(() => {});
   });
 }
 
@@ -304,6 +361,9 @@ if (signOutButton) {
 
     try {
       await signOut(auth);
+
+      renderUser(null);
+      projectListCache.clear();
       closeMenu();
 
       setNotice("Déconnexion du compte Google effectuée.");
@@ -337,8 +397,10 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeMenu();
 });
 
-// Un document complet par projet et un petit document d'index
-// pour afficher rapidement la liste.
+// ================================================
+// FIRESTORE — PROJETS PRIVÉS PAR COMPTE GOOGLE
+// ================================================
+
 function projectsCollection(uid) {
   return collection(db, "users", uid, "projects");
 }
@@ -370,9 +432,7 @@ function mapProjectSummary(item) {
 // ENREGISTRER UN PROJET
 
 async function saveProject(projectId, projectName, data) {
-  await ready;
-
-  const user = auth.currentUser;
+  const user = await getReadyUser();
 
   if (!user) {
     throw new Error(
@@ -399,8 +459,14 @@ async function saveProject(projectId, projectName, data) {
   );
 
   const now = serverTimestamp();
-  const nameValue = String(projectName || "Mon projet").slice(0, 120);
-  const nodeCount = Array.isArray(data.nodes) ? data.nodes.length : 0;
+
+  const nameValue = String(
+    projectName || "Mon projet"
+  ).slice(0, 120);
+
+  const nodeCount = Array.isArray(data.nodes)
+    ? data.nodes.length
+    : 0;
 
   const projectPayload = {
     name: nameValue,
@@ -420,7 +486,6 @@ async function saveProject(projectId, projectName, data) {
     indexPayload.createdAt = now;
   }
 
-  // Deux documents sont écrits atomiquement.
   const batch = writeBatch(db);
 
   batch.set(projectRef, projectPayload, { merge: true });
@@ -438,13 +503,11 @@ async function saveProject(projectId, projectName, data) {
 // AFFICHER LES PROJETS
 
 async function listProjects() {
-  await ready;
-
-  const user = auth.currentUser;
+  const user = await getReadyUser();
 
   if (!user) {
     throw new Error(
-      "Aucun compte Google actif. La session n'a pas été restaurée ou a été déconnectée."
+      "Aucun compte Google actif. Vérifie la connexion au compte."
     );
   }
 
@@ -464,8 +527,7 @@ async function listProjects() {
     )
   );
 
-  // Migration transparente des projets créés avec la première version du correctif.
-  // Elle ne se produit qu'une fois : ensuite, la liste ne lit que les petits documents d'index.
+  // Migration des anciens projets qui précèdent l'index rapide.
   if (snapshot.empty) {
     const legacy = await getDocs(
       query(
@@ -481,7 +543,9 @@ async function listProjects() {
         const value = item.data();
 
         batch.set(doc(indexRef, item.id), {
-          name: String(value.name || "Projet sans nom").slice(0, 120),
+          name: String(
+            value.name || "Projet sans nom"
+          ).slice(0, 120),
 
           nodes:
             Number(value.nodes) ||
@@ -513,7 +577,9 @@ async function listProjects() {
 
   const items = snapshot.docs
     .map(mapProjectSummary)
-    .sort((a, b) => b.updatedMillis - a.updatedMillis);
+    .sort(
+      (a, b) => b.updatedMillis - a.updatedMillis
+    );
 
   projectListCache.set(user.uid, {
     at: Date.now(),
@@ -526,9 +592,7 @@ async function listProjects() {
 // OUVRIR UN PROJET
 
 async function loadProject(projectId) {
-  await ready;
-
-  const user = auth.currentUser;
+  const user = await getReadyUser();
 
   if (!user) {
     throw new Error(
@@ -551,13 +615,11 @@ async function loadProject(projectId) {
 // SUPPRIMER UN PROJET
 
 async function deleteProject(projectId) {
-  await ready;
-
-  const user = auth.currentUser;
+  const user = await getReadyUser();
 
   if (!user) {
     throw new Error(
-      "Connecte-toi avec Google pour supprimer un projet cloud."
+      "Connecte-toi avec Google pour supprimer tes projets cloud."
     );
   }
 
@@ -576,27 +638,24 @@ async function deleteProject(projectId) {
   projectListCache.delete(user.uid);
 }
 
+// ================================================
 // API UTILISÉE PAR UNO STUDIO
+// ================================================
 
 window.UnoCloud = {
   ready,
 
-  getCurrentUser: () => auth.currentUser,
+  getCurrentUser: () => currentUser,
 
-  getCurrentUserAsync: async () => {
-    await ready;
-    return auth.currentUser;
+  getCurrentUserAsync: getReadyUser,
+
+  signIn: () => startGooglePopup(button),
+
+  signOut: async () => {
+    await signOut(auth);
+    renderUser(null);
+    projectListCache.clear();
   },
-
-  signIn: () => new Promise((resolve, reject) => {
-    // L'appel popup doit rester dans le geste utilisateur.
-    const pending = signInWithPopup(auth, provider);
-
-    pending.then(
-      (result) => resolve(result.user),
-      reject
-    );
-  }),
 
   saveProject,
   listProjects,
