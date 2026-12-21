@@ -211,7 +211,7 @@
       }
       status('Vérification du compte Google…');
       await cloud.ready;
-      const user = cloud.getCurrentUser();
+      const user = cloud.getCurrentUserAsync ? await cloud.getCurrentUserAsync() : cloud.getCurrentUser();
       if (!user) {
         status('Copie locale enregistrée. Connecte-toi avec le rond du compte pour sauvegarder dans le cloud.');
         return;
@@ -463,6 +463,9 @@
     let cloudBox = null;
     let localBox = null;
     let cloudLoading = false;
+    let cloudRefreshSequence = 0;
+    let authChangeHandler = null;
+    let authMutationObserver = null;
 
     function renderLocalProjects() {
       if (!localBox) return;
@@ -495,6 +498,7 @@
     }
 
     async function refreshCloudProjects() {
+      const requestId = ++cloudRefreshSequence;
       if (!cloud) {
         renderCloudProjects('Service Google indisponible. Recharge la page et réessaie.');
         return;
@@ -502,18 +506,39 @@
       cloudLoading = true;
       renderCloudProjects();
       try {
+        // Attendre la restauration Firebase et lire exactement le même utilisateur
+        // que celui affiché dans le bouton de compte.
         await cloud.ready;
-        remoteUser = cloud.getCurrentUser();
+        const user = cloud.getCurrentUserAsync
+          ? await cloud.getCurrentUserAsync()
+          : cloud.getCurrentUser();
+        if (requestId !== cloudRefreshSequence || !cloudBox?.isConnected) return;
+        remoteUser = user || null;
         if (!remoteUser) {
           remoteList = [];
           cloudLoading = false;
           renderCloudProjects();
           return;
         }
-        remoteList = await cloud.listProjects();
+        const projects = await cloud.listProjects();
+        if (requestId !== cloudRefreshSequence || !cloudBox?.isConnected) return;
+        // Si un autre compte a été choisi pendant la requête, ne pas afficher
+        // les résultats de l'ancien compte dans la fenêtre courante.
+        const latestUser = cloud.getCurrentUserAsync
+          ? await cloud.getCurrentUserAsync()
+          : cloud.getCurrentUser();
+        if (!latestUser || latestUser.uid !== remoteUser.uid) {
+          remoteUser = latestUser || null;
+          remoteList = [];
+          cloudLoading = false;
+          renderCloudProjects();
+          return;
+        }
+        remoteList = projects;
         cloudLoading = false;
         renderCloudProjects();
       } catch (err) {
+        if (requestId !== cloudRefreshSequence || !cloudBox?.isConnected) return;
         cloudLoading = false;
         const msg = cloud.describeError ? cloud.describeError(err) : (err.message || 'Erreur inconnue');
         renderCloudProjects('Impossible de charger les projets : ' + msg);
@@ -549,7 +574,7 @@
             if (!p || !p.data || !p.data.nodes) throw new Error('Ce projet cloud est introuvable ou incomplet.');
             restore(p.data);
             S.cloudProjectId = id;
-            S.cloudOwnerUid = cloud.getCurrentUser()?.uid || null;
+            S.cloudOwnerUid = (cloud.getCurrentUserAsync ? await cloud.getCurrentUserAsync() : cloud.getCurrentUser())?.uid || null;
             S.projectId = null;
             S.history = [];
             saveHistory();
@@ -593,6 +618,43 @@
       });
       return {};
     });
+
+    // La fenêtre suit aussi les changements de compte effectués depuis le bouton rond.
+    // Cela évite de garder un ancien remoteUser (déconnecté) alors que le badge est connecté.
+    authChangeHandler = (event) => {
+      if (!cloudBox?.isConnected) {
+        window.removeEventListener('uno-auth-state-changed', authChangeHandler);
+        authChangeHandler = null;
+        if (authMutationObserver) authMutationObserver.disconnect();
+        return;
+      }
+      const nextUser = event.detail && event.detail.user ? event.detail.user : null;
+      const nextUid = nextUser ? nextUser.uid : null;
+      const currentUid = remoteUser ? remoteUser.uid : null;
+      if (nextUid !== currentUid) {
+        remoteUser = nextUser;
+        remoteList = [];
+        cloudLoading = false;
+        void refreshCloudProjects();
+      }
+    };
+    window.addEventListener('uno-auth-state-changed', authChangeHandler);
+
+    const cleanupAuthListener = () => {
+      if (authChangeHandler) {
+        window.removeEventListener('uno-auth-state-changed', authChangeHandler);
+        authChangeHandler = null;
+      }
+      if (authMutationObserver) {
+        authMutationObserver.disconnect();
+        authMutationObserver = null;
+      }
+    };
+    authMutationObserver = new MutationObserver(() => {
+      if (cloudBox && !cloudBox.isConnected) cleanupAuthListener();
+    });
+    authMutationObserver.observe(overlay, { childList: true });
+    dialogPromise.finally(cleanupAuthListener);
 
     // La fenêtre s'affiche tout de suite ; la requête Firestore démarre ensuite.
     void refreshCloudProjects();
