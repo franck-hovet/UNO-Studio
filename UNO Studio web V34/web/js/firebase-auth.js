@@ -1,38 +1,19 @@
 
-// UNO Studio V34 — Firebase Authentication + Cloud Firestore
-// Version optimisée : chargement rapide, sauvegarde cloud et barre de progression.
+// UNO Studio V34 — connexion Google et sauvegarde Firestore fiable.
+// Une sauvegarde n'est confirmée qu'après la réponse du serveur.
 
 import { getApps, initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 
 import {
-  getAuth,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  setPersistence,
-  browserLocalPersistence,
-  signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
-  signOut
+  getAuth, GoogleAuthProvider, onAuthStateChanged, setPersistence,
+  browserLocalPersistence, signInWithPopup, signInWithRedirect,
+  getRedirectResult, signOut
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
 import {
-  getFirestore,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  getDocsFromServer,
-  query,
-  limit,
-  serverTimestamp,
-  writeBatch
+  getFirestore, collection, doc, getDoc, getDocs, getDocsFromServer,
+  query, limit, serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-
-
-// ================================================
-// CONFIGURATION FIREBASE
-// ================================================
 
 const firebaseConfig = {
   apiKey: "AIzaSyAdVAL1f_aIxFkNrzQn4Qxp43aRyEQOCZQ",
@@ -45,27 +26,14 @@ const firebaseConfig = {
 };
 
 const APP_NAME = "uno-studio-web-auth";
-
-const existingApp = getApps().find(
-  (item) => item.name === APP_NAME
-);
-
-const firebaseApp = existingApp ||
-  initializeApp(firebaseConfig, APP_NAME);
+const firebaseApp = getApps().find((item) => item.name === APP_NAME)
+  || initializeApp(firebaseConfig, APP_NAME);
 
 const auth = getAuth(firebaseApp);
 const db = getFirestore(firebaseApp);
 
 const provider = new GoogleAuthProvider();
-
-provider.setCustomParameters({
-  prompt: "select_account"
-});
-
-
-// ================================================
-// ÉLÉMENTS DE L'INTERFACE
-// ================================================
+provider.setCustomParameters({ prompt: "select_account" });
 
 const $ = (id) => document.getElementById(id);
 
@@ -82,142 +50,172 @@ const signOutButton = $("btn-google-signout");
 
 let currentUser = null;
 let authInitialized = false;
-let resolveFirstAuthState;
+let resolveAuthReady;
 
-const firstAuthState = new Promise((resolve) => {
-  resolveFirstAuthState = resolve;
+const authReady = new Promise((resolve) => {
+  resolveAuthReady = resolve;
 });
-
-const ready = (async () => {
-  return null;
-})();
 
 const projectListCache = new Map();
 
-let cloudActivityElement = null;
-let cloudActivityHideTimer = null;
+let activityNode = null;
+let activityTimer = null;
 
 
 // ================================================
-// BARRE DE PROGRESSION DANS LA BARRE INFÉRIEURE
+// ERREURS
 // ================================================
 
-function ensureCloudActivityElement() {
+function setNotice(message) {
+  const node = $("status");
+  if (node) node.textContent = message;
+}
 
-  if (cloudActivityElement?.isConnected) {
-    return cloudActivityElement;
-  }
+function describeError(error) {
+  const code = error?.code || "";
+
+  const messages = {
+    "auth/unauthorized-domain":
+      "Domaine non autorisé dans Firebase Authentication : vérifie franck-hovet.github.io.",
+
+    "auth/operation-not-allowed":
+      "La connexion Google n'est pas activée dans Firebase Authentication.",
+
+    "auth/popup-blocked":
+      "La fenêtre Google a été bloquée. Autorise les fenêtres pop-up ou réessaie.",
+
+    "auth/popup-closed-by-user":
+      "La fenêtre Google a été fermée avant la fin de la connexion.",
+
+    "auth/network-request-failed":
+      "Connexion Internet indisponible.",
+
+    "auth/invalid-api-key":
+      "La clé API Firebase est invalide.",
+
+    "auth/too-many-requests":
+      "Trop de tentatives. Réessaie plus tard.",
+
+    "permission-denied":
+      "Firestore refuse l'écriture. Vérifie les règles Firestore pour users/{uid}/projects et users/{uid}/projectIndex.",
+
+    "unavailable":
+      "Firebase est injoignable. Vérifie la connexion Internet.",
+
+    "deadline-exceeded":
+      "Firebase n'a pas répondu à temps.",
+
+    "resource-exhausted":
+      "Limite de taille ou de quota Firebase atteinte.",
+
+    "invalid-argument":
+      "Les données du projet contiennent une valeur non acceptée par Firestore."
+  };
+
+  return messages[code] || error?.message || "Erreur Firebase inconnue.";
+}
+
+
+// ================================================
+// BARRE DE PROGRESSION
+// ================================================
+
+function ensureActivity() {
+  if (activityNode?.isConnected) return activityNode;
 
   const footer = $("statusbar");
-
   if (!footer) return null;
 
-  let style = $("uno-cloud-activity-style");
-
-  if (!style) {
-
-    style = document.createElement("style");
+  if (!$("uno-cloud-activity-style")) {
+    const style = document.createElement("style");
     style.id = "uno-cloud-activity-style";
 
     style.textContent = `
-
       #statusbar .uno-cloud-activity {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        flex: 0 1 auto;
-        min-width: 0;
-        max-width: 170px;
-        margin: 0 8px;
-        white-space: nowrap;
-        color: var(--status-fg);
-        font-size: 11px;
-        line-height: 1;
+        display:inline-flex;
+        align-items:center;
+        gap:6px;
+        flex:0 1 auto;
+        min-width:0;
+        max-width:170px;
+        margin:0 7px;
+        white-space:nowrap;
+        font-size:11px;
+        line-height:1;
+        color:var(--status-fg);
       }
 
-      #statusbar .uno-cloud-activity[hidden] {
-        display: none !important;
+      #statusbar .uno-cloud-activity[hidden],
+      #statusbar .uno-cloud-track[hidden] {
+        display:none !important;
       }
 
-      #statusbar .uno-cloud-activity-label {
-        display: block;
-        min-width: 0;
-        max-width: 105px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+      #statusbar .uno-cloud-label {
+        overflow:hidden;
+        text-overflow:ellipsis;
+        max-width:95px;
       }
 
-      #statusbar .uno-cloud-activity-track {
-        display: block;
-        position: relative;
-        flex: 0 0 54px;
-        width: 54px;
-        height: 3px;
-        overflow: hidden;
-        border-radius: 4px;
-        background: color-mix(
-          in srgb,
-          var(--status-fg) 22%,
-          transparent
-        );
+      #statusbar .uno-cloud-track {
+        position:relative;
+        display:block;
+        width:58px;
+        height:4px;
+        flex:0 0 58px;
+        border-radius:4px;
+        overflow:hidden;
+        background:color-mix(in srgb,var(--status-fg) 22%,transparent);
       }
 
-      #statusbar .uno-cloud-activity-track[hidden] {
-        display: none !important;
+      #statusbar .uno-cloud-fill {
+        position:absolute;
+        inset:0 auto 0 0;
+        width:2%;
+        border-radius:4px;
+        background:var(--accent,#3b82f6);
+        transition:width 27s linear;
       }
 
-      #statusbar .uno-cloud-activity-track i {
-        display: block;
-        position: absolute;
-        inset: 0 auto 0 0;
-        width: 36%;
-        border-radius: 4px;
-        background: var(--accent, #3b82f6);
-        animation: uno-cloud-indeterminate 1.05s ease-in-out infinite;
+      #statusbar .uno-cloud-activity[data-state=done] {
+        color:#22c55e;
       }
 
-      #statusbar .uno-cloud-activity[data-state="done"] {
-        color: #22c55e;
+      #statusbar .uno-cloud-activity[data-state=error] {
+        color:#f87171;
       }
 
-      #statusbar .uno-cloud-activity[data-state="error"] {
-        color: #f87171;
+      #statusbar .uno-cloud-activity[data-state=done] .uno-cloud-fill {
+        width:100% !important;
+        background:#22c55e;
+        transition:width .2s ease;
       }
 
-      @keyframes uno-cloud-indeterminate {
-        0% {
-          transform: translateX(-115%);
-        }
-        100% {
-          transform: translateX(300%);
-        }
+      #statusbar .uno-cloud-activity[data-state=error] .uno-cloud-fill {
+        width:100% !important;
+        background:#f87171;
+        transition:width .2s ease;
       }
 
-      @media (max-width: 900px) {
-
+      @media(max-width:900px) {
         #statusbar .uno-cloud-activity {
-          gap: 5px;
-          max-width: 118px;
-          margin: 0 4px;
+          gap:4px;
+          max-width:115px;
+          margin:0 3px;
         }
 
-        #statusbar .uno-cloud-activity-label {
-          max-width: 72px;
+        #statusbar .uno-cloud-label {
+          max-width:68px;
         }
 
-        #statusbar .uno-cloud-activity-track {
-          flex-basis: 38px;
-          width: 38px;
+        #statusbar .uno-cloud-track {
+          width:38px;
+          flex-basis:38px;
         }
-
       }
 
-      @media (prefers-reduced-motion: reduce) {
-        #statusbar .uno-cloud-activity-track i {
-          animation: none;
-          width: 70%;
-          opacity: .8;
+      @media(prefers-reduced-motion:reduce) {
+        #statusbar .uno-cloud-fill {
+          transition:none !important;
         }
       }
     `;
@@ -226,7 +224,6 @@ function ensureCloudActivityElement() {
   }
 
   const el = document.createElement("span");
-
   el.id = "uno-cloud-activity";
   el.className = "uno-cloud-activity";
   el.hidden = true;
@@ -235,375 +232,234 @@ function ensureCloudActivityElement() {
   el.setAttribute("aria-live", "polite");
 
   el.innerHTML = `
-    <span class="uno-cloud-activity-label"></span>
-    <span class="uno-cloud-activity-track">
-      <i></i>
+    <span class="uno-cloud-label"></span>
+    <span class="uno-cloud-track">
+      <i class="uno-cloud-fill"></i>
     </span>
   `;
 
   const spacer = footer.querySelector(".spacer");
-
   footer.insertBefore(el, spacer || null);
 
-  cloudActivityElement = el;
-
+  activityNode = el;
   return el;
 }
 
-function showCloudActivity(label, state = "busy") {
+function showActivity(label, state = "busy") {
+  clearTimeout(activityTimer);
 
-  clearTimeout(cloudActivityHideTimer);
-
-  const el = ensureCloudActivityElement();
-
+  const el = ensureActivity();
   if (!el) return;
 
-  const text = el.querySelector(
-    ".uno-cloud-activity-label"
-  );
+  el.querySelector(".uno-cloud-label").textContent = label;
 
-  const track = el.querySelector(
-    ".uno-cloud-activity-track"
-  );
+  const track = el.querySelector(".uno-cloud-track");
+  const fill = el.querySelector(".uno-cloud-fill");
 
-  if (text) text.textContent = label;
-
-  if (track) {
-    track.hidden = state !== "busy";
-  }
-
+  track.hidden = state === "error";
   el.dataset.state = state;
   el.hidden = false;
+
+  if (state === "busy") {
+    fill.style.transition = "none";
+    fill.style.width = "2%";
+
+    void fill.offsetWidth;
+
+    fill.style.transition = "width 27s linear";
+    fill.style.width = "90%";
+
+  } else {
+    fill.style.transition = "width .2s ease";
+    fill.style.width = "100%";
+  }
 }
 
-function finishCloudActivity(
-  label,
-  state = "done",
-  delay = 2800
-) {
+function finishActivity(label, state = "done", delay = 3000) {
+  showActivity(label, state);
 
-  showCloudActivity(label, state);
-
-  const el = cloudActivityElement;
-
+  const el = activityNode;
   if (!el) return;
 
-  cloudActivityHideTimer = setTimeout(() => {
-
-    if (cloudActivityElement === el) {
-      el.hidden = true;
-    }
-
+  activityTimer = setTimeout(() => {
+    if (activityNode === el) el.hidden = true;
   }, delay);
 }
 
 
 // ================================================
-// NOTIFICATIONS
+// COMPTE GOOGLE
 // ================================================
-
-function setNotice(message) {
-
-  const status = $("status");
-
-  if (status) {
-    status.textContent = message;
-  }
-}
 
 function closeMenu() {
-
-  if (menu) {
-    menu.hidden = true;
-  }
-
-  if (button) {
-    button.setAttribute("aria-expanded", "false");
-  }
+  if (menu) menu.hidden = true;
+  if (button) button.setAttribute("aria-expanded", "false");
 }
 
-function describeError(error) {
-
-  const code = error?.code || "";
-
-  const messages = {
-
-    "auth/unauthorized-domain":
-      "Ce domaine n'est pas autorisé dans Firebase Authentication.",
-
-    "auth/operation-not-allowed":
-      "La connexion Google n'est pas activée.",
-
-    "auth/popup-blocked":
-      "La fenêtre Google a été bloquée par le navigateur.",
-
-    "auth/popup-closed-by-user":
-      "La connexion Google a été annulée.",
-
-    "auth/network-request-failed":
-      "Connexion Internet indisponible.",
-
-    "auth/invalid-api-key":
-      "La configuration Firebase est invalide.",
-
-    "auth/too-many-requests":
-      "Trop de tentatives. Réessaie plus tard.",
-
-    "permission-denied":
-      "Firestore refuse l'accès. Vérifie les règles Firestore.",
-
-    "unavailable":
-      "Le service Firebase est momentanément indisponible."
-  };
-
-  return messages[code] ||
-    error?.message ||
-    "Une erreur Firebase inconnue s'est produite.";
-}
-
-
-// ================================================
-// SYNCHRONISATION DE LA SESSION GOOGLE
-// ================================================
-
-function dispatchAuthState(user) {
-
-  window.dispatchEvent(
-    new CustomEvent("uno-auth-state-changed", {
-      detail: {
-        ready: authInitialized,
-
-        user: user ? {
-          uid: user.uid,
-          displayName: user.displayName || "",
-          email: user.email || "",
-          photoURL: user.photoURL || ""
-        } : null
-      }
-    })
-  );
+function dispatchAuth(user) {
+  window.dispatchEvent(new CustomEvent("uno-auth-state-changed", {
+    detail: {
+      ready: authInitialized,
+      user: user ? {
+        uid: user.uid,
+        displayName: user.displayName || "",
+        email: user.email || "",
+        photoURL: user.photoURL || ""
+      } : null
+    }
+  }));
 }
 
 function renderUser(user) {
-
   currentUser = user || null;
 
   const connected = Boolean(currentUser);
-  const photo = connected
-    ? currentUser.photoURL || ""
-    : "";
+  const photo = connected ? currentUser.photoURL || "" : "";
 
-  if (button && menu) {
+  if (icon) icon.hidden = Boolean(photo);
 
-    if (icon) {
-      icon.hidden = Boolean(photo);
-    }
-
-    if (avatar) {
-
-      avatar.hidden = !photo;
-
-      if (photo) avatar.src = photo;
-      else avatar.removeAttribute("src");
-    }
-
-    if (menuAvatar) {
-
-      menuAvatar.hidden = !photo;
-
-      if (photo) menuAvatar.src = photo;
-      else menuAvatar.removeAttribute("src");
-    }
-
-    if (initial) {
-
-      initial.hidden = !connected || Boolean(photo);
-
-      initial.textContent = (
-        currentUser?.displayName ||
-        currentUser?.email ||
-        "U"
-      ).trim().charAt(0).toUpperCase();
-    }
-
-    if (connected) {
-
-      const displayName =
-        currentUser.displayName ||
-        currentUser.email ||
-        "Compte Google";
-
-      if (name) name.textContent = displayName;
-      if (email) email.textContent = currentUser.email || "";
-
-      button.title =
-        `${displayName}${currentUser.email ? " — " + currentUser.email : ""}`;
-
-      button.setAttribute(
-        "aria-label",
-        `Compte Google : ${displayName}`
-      );
-
-    } else {
-
-      if (name) name.textContent = "Aucun compte connecté";
-
-      if (email) {
-        email.textContent =
-          "Connecte-toi pour sauvegarder tes projets dans le cloud.";
-      }
-
-      button.title = "Se connecter avec Google";
-
-      button.setAttribute(
-        "aria-label",
-        "Se connecter avec Google"
-      );
-
-      closeMenu();
-    }
+  if (avatar) {
+    avatar.hidden = !photo;
+    if (photo) avatar.src = photo;
+    else avatar.removeAttribute("src");
   }
 
-  dispatchAuthState(currentUser);
+  if (menuAvatar) {
+    menuAvatar.hidden = !photo;
+    if (photo) menuAvatar.src = photo;
+    else menuAvatar.removeAttribute("src");
+  }
+
+  if (initial) {
+    initial.hidden = !connected || Boolean(photo);
+    initial.textContent = (
+      currentUser?.displayName ||
+      currentUser?.email ||
+      "U"
+    ).trim().charAt(0).toUpperCase();
+  }
+
+  if (connected) {
+    const displayName =
+      currentUser.displayName ||
+      currentUser.email ||
+      "Compte Google";
+
+    if (name) name.textContent = displayName;
+    if (email) email.textContent = currentUser.email || "";
+
+    if (button) {
+      button.title = `${displayName}${currentUser.email ? " — " + currentUser.email : ""}`;
+      button.setAttribute("aria-label", `Compte Google : ${displayName}`);
+    }
+
+  } else {
+    if (name) name.textContent = "Aucun compte connecté";
+
+    if (email) {
+      email.textContent =
+        "Connecte-toi pour sauvegarder tes projets dans le cloud.";
+    }
+
+    if (button) {
+      button.title = "Se connecter avec Google";
+      button.setAttribute("aria-label", "Se connecter avec Google");
+    }
+
+    closeMenu();
+  }
+
+  dispatchAuth(currentUser);
 }
+
+
+// ================================================
+// RESTAURATION DE SESSION
+// ================================================
 
 const persistenceReady = setPersistence(
   auth,
   browserLocalPersistence
 ).catch((error) => {
-
-  console.warn(
-    "UNO Studio : persistance locale non disponible.",
-    error
-  );
-
+  console.warn("UNO Studio : persistance navigateur indisponible.", error);
 });
 
 if (button) button.disabled = true;
 
-onAuthStateChanged(auth, (user) => {
+persistenceReady.then(() => {
+  let first = true;
 
-  currentUser = user || null;
-
-  resolveFirstAuthState(currentUser);
-
-  if (authInitialized) {
-
-    projectListCache.clear();
-
+  onAuthStateChanged(auth, (user) => {
+    currentUser = user || null;
     renderUser(currentUser);
-  }
-});
 
-const authReady = (async () => {
+    if (first) {
+      first = false;
+      authInitialized = true;
+      resolveAuthReady(currentUser);
 
-  await persistenceReady;
+      if (button) button.disabled = false;
+    }
 
-  if (typeof auth.authStateReady === "function") {
+  }, (error) => {
+    console.error("Firebase Auth :", error);
 
-    await auth.authStateReady();
+    if (first) {
+      first = false;
+      authInitialized = true;
+      resolveAuthReady(null);
 
-  } else {
-
-    await firstAuthState;
-  }
-
-  currentUser = auth.currentUser || null;
-
-  authInitialized = true;
-
-  renderUser(currentUser);
-
-  return currentUser;
-})();
-
-authReady.then(() => {
-
-  getRedirectResult(auth).catch((error) => {
-
-    console.error(
-      "UNO Studio — retour Google :",
-      error
-    );
+      if (button) button.disabled = false;
+    }
 
     setNotice(describeError(error));
   });
 
+  getRedirectResult(auth).catch((error) => {
+    console.error("Retour Google :", error);
+    setNotice(describeError(error));
+  });
+
 }).catch((error) => {
+  console.error("Initialisation Firebase Auth :", error);
 
-  console.error(
-    "UNO Studio — initialisation Firebase :",
-    error
-  );
+  authInitialized = true;
+  resolveAuthReady(null);
 
-  setNotice(describeError(error));
+  if (button) button.disabled = false;
 });
 
 async function getCurrentUserAsync() {
-
   await authReady;
-
-  const latest = auth.currentUser || null;
-
-  if ((currentUser?.uid || null) !== (latest?.uid || null)) {
-
-    currentUser = latest;
-
-    projectListCache.clear();
-
-    renderUser(latest);
-  }
-
-  return latest;
+  currentUser = auth.currentUser || currentUser || null;
+  return currentUser;
 }
 
 
 // ================================================
-// CONNEXION GOOGLE
+// CONNEXION
 // ================================================
 
 function startGooglePopup(sourceButton = button) {
-
   if (!sourceButton) {
-
-    return Promise.reject(
-      new Error("Bouton de connexion introuvable.")
-    );
+    return Promise.reject(new Error("Bouton de connexion introuvable."));
   }
 
   sourceButton.disabled = true;
 
-  setNotice("Ouverture de la connexion Google…");
-
-  let popupOperation;
+  let operation;
 
   try {
-
-    popupOperation = signInWithPopup(auth, provider);
+    operation = signInWithPopup(auth, provider);
 
   } catch (error) {
-
     sourceButton.disabled = false;
-
     setNotice(describeError(error));
-
     return Promise.reject(error);
   }
 
-  return popupOperation.then((result) => {
-
-    currentUser = result.user;
-
-    renderUser(currentUser);
-
-    setNotice(
-      `Connecté avec Google : ${
-        result.user.email ||
-        result.user.displayName ||
-        "compte"
-      }`
-    );
-
+  return operation.then((result) => {
+    renderUser(result.user);
     return result.user;
 
   }).catch(async (error) => {
@@ -612,105 +468,58 @@ function startGooglePopup(sourceButton = button) {
       error?.code === "auth/popup-blocked" ||
       error?.code === "auth/operation-not-supported-in-this-environment"
     ) {
-
       await signInWithRedirect(auth, provider);
-
       return null;
     }
 
-    console.error(
-      "UNO Studio — connexion Google :",
-      error
-    );
-
     setNotice(describeError(error));
-
     throw error;
 
   }).finally(() => {
-
     sourceButton.disabled = false;
   });
 }
 
 if (button) {
-
-  authReady.then(
-    () => {
-      button.disabled = false;
-    },
-    () => {
-      button.disabled = false;
-    }
-  );
-
   button.addEventListener("click", () => {
-
     if (!authInitialized || !currentUser) {
-
       startGooglePopup(button).catch(() => {});
-
       return;
     }
 
     const open = menu ? menu.hidden : false;
-
     if (menu) menu.hidden = !open;
 
-    button.setAttribute(
-      "aria-expanded",
-      String(open)
-    );
+    button.setAttribute("aria-expanded", String(open));
   });
 }
 
 if (switchButton) {
-
   switchButton.addEventListener("click", () => {
-
     closeMenu();
-
     startGooglePopup(switchButton).catch(() => {});
-
   });
 }
 
 if (signOutButton) {
-
   signOutButton.addEventListener("click", async () => {
-
     signOutButton.disabled = true;
 
     try {
-
       await signOut(auth);
-
-      currentUser = null;
-
       projectListCache.clear();
-
       renderUser(null);
 
-      setNotice("Déconnexion du compte Google effectuée.");
-
     } catch (error) {
-
-      console.error(
-        "UNO Studio — déconnexion :",
-        error
-      );
-
       setNotice(describeError(error));
 
     } finally {
-
       signOutButton.disabled = false;
     }
   });
 }
 
 document.addEventListener("pointerdown", (event) => {
-
   if (
     menu &&
     !menu.hidden &&
@@ -722,110 +531,125 @@ document.addEventListener("pointerdown", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-
-  if (event.key === "Escape") {
-    closeMenu();
-  }
+  if (event.key === "Escape") closeMenu();
 });
 
 
 // ================================================
-// CLOUD FIRESTORE
+// FIRESTORE
 // ================================================
 
 function projectsCollection(uid) {
-
-  return collection(
-    db,
-    "users",
-    uid,
-    "projects"
-  );
+  return collection(db, "users", uid, "projects");
 }
 
 function projectIndexCollection(uid) {
-
-  return collection(
-    db,
-    "users",
-    uid,
-    "projectIndex"
-  );
+  return collection(db, "users", uid, "projectIndex");
 }
 
-function stampToMillis(value) {
+// Protection contre les attentes infinies.
+// Le délai ne prétend pas mesurer la progression réelle du réseau.
 
-  return value?.toDate
-    ? value.toDate().getTime()
-    : 0;
+function timeout(promise, milliseconds, message) {
+  let timer;
+
+  const guard = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), milliseconds);
+  });
+
+  return Promise.race([promise, guard]).finally(() => clearTimeout(timer));
 }
 
-function mapProjectSummary(item) {
+// Identifiant conservé pour qu'une nouvelle tentative d'enregistrement
+// utilise le même document au lieu de créer des doublons.
 
-  const value = item.data();
+function pendingKey(uid, localId) {
+  return `uno.cloud.pending.${uid}.${String(localId).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+}
 
-  const millis = stampToMillis(value.updatedAt);
+function getOrCreateProjectRef(uid, projectId, localId) {
+  if (projectId) {
+    return doc(db, "users", uid, "projects", projectId);
+  }
 
-  return {
+  if (localId) {
+    const key = pendingKey(uid, localId);
 
-    id: item.id,
+    try {
+      const existing = localStorage.getItem(key);
 
-    name: value.name || "Projet sans nom",
+      if (existing) {
+        return doc(db, "users", uid, "projects", existing);
+      }
+    } catch (_) {}
 
-    nodes: Number(value.nodes) || 0,
+    const ref = doc(projectsCollection(uid));
 
-    updatedMillis: millis,
+    try {
+      localStorage.setItem(key, ref.id);
+    } catch (_) {}
 
-    date: millis
-      ? new Date(millis).toLocaleString("fr-FR")
-      : "Enregistrement récent"
-  };
+    return ref;
+  }
+
+  return doc(projectsCollection(uid));
 }
 
 
 // ================================================
-// ENREGISTRER UN PROJET DANS LE CLOUD
+// ENREGISTREMENT CLOUD
 // ================================================
 
-async function saveProject(projectId, projectName, data) {
-
-  showCloudActivity("Enregistrement Google…", "busy");
+async function saveProject(projectId, projectName, data, localId = null) {
+  showActivity("Enregistrement…", "busy");
 
   try {
-
-    const user = await getCurrentUserAsync();
+    const user = await timeout(
+      getCurrentUserAsync(),
+      12000,
+      "Firebase n'a pas terminé de restaurer le compte. Recharge la page et réessaie."
+    );
 
     if (!user) {
-
       throw new Error(
-        "Aucun compte Google actif. Connecte-toi avant d'enregistrer."
+        "Aucun compte Google actif. Connecte-toi avant d'enregistrer dans le cloud."
       );
     }
 
-    const serialized = JSON.stringify(data);
+    // Nettoyage JSON : élimine notamment les valeurs undefined
+    // que Firestore ne sait pas enregistrer.
 
-    const bytes = new TextEncoder()
-      .encode(serialized)
-      .length;
+    let cleanData;
+    let serialized;
+
+    try {
+      serialized = JSON.stringify(data);
+
+      if (typeof serialized !== "string") {
+        throw new Error("Le projet ne peut pas être converti en JSON.");
+      }
+
+      cleanData = JSON.parse(serialized);
+
+    } catch (error) {
+      throw new Error(
+        `Impossible de préparer les données du projet : ${error.message}`
+      );
+    }
+
+    const bytes = new TextEncoder().encode(serialized).length;
 
     if (bytes > 850000) {
-
       throw new Error(
-        "Projet trop volumineux pour Firestore (850 Ko maximum). Télécharge une copie .unostudio."
+        `Projet trop volumineux (${Math.round(bytes / 1024)} Ko). La limite conseillée est de 850 Ko ; télécharge une copie .unostudio.`
       );
     }
 
-    const projectRef = projectId
-
-      ? doc(
-          db,
-          "users",
-          user.uid,
-          "projects",
-          projectId
-        )
-
-      : doc(projectsCollection(user.uid));
+    const projectRef = getOrCreateProjectRef(
+      user.uid,
+      projectId,
+      localId
+    );
 
     const indexRef = doc(
       projectIndexCollection(user.uid),
@@ -835,57 +659,51 @@ async function saveProject(projectId, projectName, data) {
     const now = serverTimestamp();
 
     const nameValue = String(
-      projectName || "Mon projet"
+      projectName || cleanData.project || "Mon projet"
     ).slice(0, 120);
 
-    const nodeCount = Array.isArray(data.nodes)
-      ? data.nodes.length
+    const nodeCount = Array.isArray(cleanData.nodes)
+      ? cleanData.nodes.length
       : 0;
 
-    // Enregistrement atomique des données et de l'index.
-    // Les autres appareils peuvent retrouver le projet dès la confirmation.
+    // Enregistrement atomique des deux documents.
 
     const batch = writeBatch(db);
 
     batch.set(projectRef, {
-
       name: nameValue,
-
-      data,
-
+      data: cleanData,
       nodes: nodeCount,
-
       updatedAt: now,
-
-      ...(projectId ? {} : {
-        createdAt: now
-      })
-
+      ...(projectId ? {} : { createdAt: now })
     }, { merge: true });
 
     batch.set(indexRef, {
-
       name: nameValue,
-
       nodes: nodeCount,
-
       updatedAt: now,
-
-      ...(projectId ? {} : {
-        createdAt: now
-      })
-
+      ...(projectId ? {} : { createdAt: now })
     }, { merge: true });
 
-    await batch.commit();
+    // Maximum 30 secondes pour obtenir la confirmation du serveur.
+    // Si le réseau est indisponible, on ne prétend pas que le cloud a enregistré.
+
+    await timeout(
+      batch.commit(),
+      30000,
+      "Aucune confirmation du serveur Firebase après 30 secondes. La copie locale est conservée. Vérifie Internet et les règles Firestore, puis réessaie."
+    );
+
+    // Nettoyer l'identifiant temporaire seulement après confirmation.
+    if (!projectId && localId) {
+      try {
+        localStorage.removeItem(pendingKey(user.uid, localId));
+      } catch (_) {}
+    }
 
     projectListCache.delete(user.uid);
 
-    finishCloudActivity(
-      "Enregistré",
-      "done",
-      3000
-    );
+    finishActivity("Enregistré", "done", 3000);
 
     return {
       id: projectRef.id,
@@ -893,12 +711,21 @@ async function saveProject(projectId, projectName, data) {
     };
 
   } catch (error) {
-
-    finishCloudActivity(
-      "Échec cloud",
-      "error",
-      4500
+    console.error(
+      "UNO Studio — sauvegarde cloud :",
+      error,
+      error?.code || ""
     );
+
+    finishActivity(
+      "Échec de l'enregistrement",
+      "error",
+      5000
+    );
+
+    if (error?.code) {
+      error.message = `${describeError(error)} (code : ${error.code})`;
+    }
 
     throw error;
   }
@@ -906,193 +733,145 @@ async function saveProject(projectId, projectName, data) {
 
 
 // ================================================
-// LISTE DES PROJETS — CHARGEMENT RAPIDE
+// LISTE DES PROJETS
 // ================================================
 
-async function listProjects(options = {}) {
+function mapProjectSummary(item) {
+  const value = item.data();
 
-  showCloudActivity("Chargement Google…", "busy");
+  const millis = value.updatedAt?.toDate
+    ? value.updatedAt.toDate().getTime()
+    : 0;
+
+  return {
+    id: item.id,
+    name: value.name || "Projet sans nom",
+    nodes: Number(value.nodes) || 0,
+    updatedMillis: millis,
+    date: millis
+      ? new Date(millis).toLocaleString("fr-FR")
+      : "Enregistrement récent"
+  };
+}
+
+async function listProjects(options = {}) {
+  const user = await getCurrentUserAsync();
+
+  if (!user) {
+    throw new Error("Aucun compte Google connecté.");
+  }
+
+  const cached = projectListCache.get(user.uid);
+
+  if (
+    !options.force &&
+    cached &&
+    Date.now() - cached.at < 1500
+  ) {
+    return cached.items;
+  }
+
+  showActivity("Chargement des projets…", "busy");
 
   try {
-
-    const user = await getCurrentUserAsync();
-
-    if (!user) {
-
-      throw new Error(
-        "Aucun compte Google connecté."
-      );
-    }
-
-    const force = Boolean(options && options.force);
-
-    const cached = projectListCache.get(user.uid);
-
-    if (
-      !force &&
-      cached &&
-      Date.now() - cached.at < 1800
-    ) {
-
-      finishCloudActivity(
-        "Projets à jour",
-        "done",
-        1800
-      );
-
-      return cached.items;
-    }
-
-    // UNE SEULE REQUÊTE SERVEUR pour la liste habituelle.
-    // Les documents projectIndex ne contiennent que les résumés légers.
-
     const indexQuery = query(
       projectIndexCollection(user.uid),
       limit(200)
     );
 
-    let indexSnapshot;
+    let snapshot;
 
     try {
-
-      indexSnapshot = await getDocsFromServer(
-        indexQuery
+      snapshot = await timeout(
+        getDocsFromServer(indexQuery),
+        25000,
+        "Le serveur Firebase ne répond pas pour la liste des projets après 25 secondes."
       );
 
-    } catch (serverError) {
-
-      // En cas de panne réseau, utiliser éventuellement
-      // la copie déjà disponible dans le cache du navigateur.
+    } catch (error) {
+      if (error.message?.includes("après 25 secondes")) throw error;
 
       if (
-        ![
-          "unavailable",
-          "deadline-exceeded",
-          "network-request-failed"
-        ].includes(serverError?.code)
+        !["unavailable", "deadline-exceeded", "network-request-failed"].includes(error?.code)
       ) {
-        throw serverError;
+        throw error;
       }
 
-      indexSnapshot = await getDocs(indexQuery);
-
-      showCloudActivity(
-        "Copie en cache…",
-        "busy"
-      );
+      snapshot = await getDocs(indexQuery);
     }
 
-    let items = indexSnapshot.docs
-
+    let items = snapshot.docs
       .map(mapProjectSummary)
+      .sort((a, b) => b.updatedMillis - a.updatedMillis);
 
-      .sort(
-        (a, b) => b.updatedMillis - a.updatedMillis
-      );
-
-
-    // ANCIENS PROJETS
-    // Si l'index est vide, rechercher les projets créés avant
-    // la mise en place de cet index rapide.
+    // Récupération des anciens projets s'ils n'ont pas encore d'index.
 
     if (!items.length) {
-
-      let legacySnapshot;
+      let legacy;
 
       try {
-
-        legacySnapshot = await getDocsFromServer(
-          query(
-            projectsCollection(user.uid),
-            limit(200)
-          )
+        legacy = await timeout(
+          getDocsFromServer(
+            query(projectsCollection(user.uid), limit(200))
+          ),
+          25000,
+          "Le serveur Firebase ne répond pas pour les anciens projets."
         );
 
-      } catch (serverError) {
+      } catch (error) {
+        if (error.message?.includes("après 25 secondes")) throw error;
 
         if (
-          ![
-            "unavailable",
-            "deadline-exceeded",
-            "network-request-failed"
-          ].includes(serverError?.code)
+          !["unavailable", "deadline-exceeded", "network-request-failed"].includes(error?.code)
         ) {
-          throw serverError;
+          throw error;
         }
 
-        legacySnapshot = await getDocs(
-          query(
-            projectsCollection(user.uid),
-            limit(200)
-          )
+        legacy = await getDocs(
+          query(projectsCollection(user.uid), limit(200))
         );
       }
 
-      items = legacySnapshot.docs
-
+      items = legacy.docs
         .map(mapProjectSummary)
+        .sort((a, b) => b.updatedMillis - a.updatedMillis);
 
-        .sort(
-          (a, b) => b.updatedMillis - a.updatedMillis
-        );
+      // Réparation des index sans retarder l'affichage.
 
-      // Réparer les index en arrière-plan.
-      // Cela ne bloque pas l'affichage de Mes projets.
-
-      if (legacySnapshot.docs.length) {
-
-        const legacyDocs = legacySnapshot.docs;
-
+      if (legacy.docs.length) {
         void (async () => {
-
           try {
-
             for (
               let offset = 0;
-              offset < legacyDocs.length;
+              offset < legacy.docs.length;
               offset += 400
             ) {
-
               const batch = writeBatch(db);
 
-              for (
-                const item of legacyDocs.slice(
-                  offset,
-                  offset + 400
-                )
-              ) {
-
+              for (const item of legacy.docs.slice(offset, offset + 400)) {
                 const value = item.data();
 
                 batch.set(
-                  doc(
-                    projectIndexCollection(user.uid),
-                    item.id
-                  ),
+                  doc(projectIndexCollection(user.uid), item.id),
                   {
                     name: String(
-                      value.name ||
-                      value.project ||
-                      "Projet sans nom"
+                      value.name || value.project || "Projet sans nom"
                     ).slice(0, 120),
 
                     nodes:
                       Number(value.nodes) ||
-                      (
-                        Array.isArray(value.data?.nodes)
-                          ? value.data.nodes.length
-                          : 0
-                      ),
+                      (Array.isArray(value.data?.nodes)
+                        ? value.data.nodes.length
+                        : 0),
 
                     updatedAt:
                       value.updatedAt ||
                       value.createdAt ||
                       serverTimestamp(),
 
-                    ...(value.createdAt ? {
-                      createdAt: value.createdAt
-                    } : {})
-
+                    ...(value.createdAt
+                      ? { createdAt: value.createdAt }
+                      : {})
                   },
                   { merge: true }
                 );
@@ -1101,42 +880,27 @@ async function listProjects(options = {}) {
               await batch.commit();
             }
 
-          } catch (migrationError) {
-
+          } catch (error) {
             console.warn(
-              "UNO Studio : migration de l'index cloud reportée.",
-              migrationError
+              "UNO Studio : index des anciens projets non réparé.",
+              error
             );
           }
-
         })();
       }
     }
 
     projectListCache.set(user.uid, {
-
       at: Date.now(),
-
       items
-
     });
 
-    finishCloudActivity(
-      "Projets à jour",
-      "done",
-      1800
-    );
+    finishActivity("Projets chargés", "done", 1800);
 
     return items;
 
   } catch (error) {
-
-    finishCloudActivity(
-      "Chargement impossible",
-      "error",
-      4500
-    );
-
+    finishActivity("Chargement impossible", "error", 4500);
     throw error;
   }
 }
@@ -1147,52 +911,27 @@ async function listProjects(options = {}) {
 // ================================================
 
 async function loadProject(projectId) {
+  const user = await getCurrentUserAsync();
 
-  showCloudActivity(
-    "Ouverture du projet…",
-    "busy"
-  );
+  if (!user) {
+    throw new Error("Aucun compte Google connecté.");
+  }
+
+  showActivity("Ouverture du projet…", "busy");
 
   try {
-
-    const user = await getCurrentUserAsync();
-
-    if (!user) {
-
-      throw new Error(
-        "Aucun compte Google connecté."
-      );
-    }
-
-    // Lecture directe d'un seul projet.
-    // On ne télécharge pas les autres fichiers.
-
-    const snapshot = await getDoc(
-      doc(
-        db,
-        "users",
-        user.uid,
-        "projects",
-        projectId
-      )
+    const snapshot = await timeout(
+      getDoc(doc(db, "users", user.uid, "projects", projectId)),
+      25000,
+      "Le serveur Firebase ne répond pas pour l'ouverture du projet après 25 secondes."
     );
 
     if (!snapshot.exists()) {
-
-      finishCloudActivity(
-        "Projet introuvable",
-        "error",
-        3500
-      );
-
+      finishActivity("Projet introuvable", "error", 3500);
       return null;
     }
 
-    finishCloudActivity(
-      "Projet ouvert",
-      "done",
-      1800
-    );
+    finishActivity("Projet ouvert", "done", 1500);
 
     return {
       id: snapshot.id,
@@ -1200,13 +939,7 @@ async function loadProject(projectId) {
     };
 
   } catch (error) {
-
-    finishCloudActivity(
-      "Ouverture impossible",
-      "error",
-      4500
-    );
-
+    finishActivity("Ouverture impossible", "error", 4500);
     throw error;
   }
 }
@@ -1217,62 +950,43 @@ async function loadProject(projectId) {
 // ================================================
 
 async function deleteProject(projectId) {
-
   const user = await getCurrentUserAsync();
 
   if (!user) {
-
-    throw new Error(
-      "Aucun compte Google connecté."
-    );
+    throw new Error("Aucun compte Google connecté.");
   }
 
   const batch = writeBatch(db);
 
   batch.delete(
-    doc(
-      db,
-      "users",
-      user.uid,
-      "projects",
-      projectId
-    )
+    doc(db, "users", user.uid, "projects", projectId)
   );
 
   batch.delete(
-    doc(
-      db,
-      "users",
-      user.uid,
-      "projectIndex",
-      projectId
-    )
+    doc(db, "users", user.uid, "projectIndex", projectId)
   );
 
-  await batch.commit();
+  await timeout(
+    batch.commit(),
+    25000,
+    "Le serveur Firebase ne répond pas pour la suppression."
+  );
 
   projectListCache.delete(user.uid);
 
-  finishCloudActivity(
-    "Projet supprimé",
-    "done",
-    1800
-  );
+  finishActivity("Projet supprimé", "done", 1800);
 }
 
 
 // ================================================
-// API UTILISÉE PAR UNO STUDIO
+// API UNO STUDIO
 // ================================================
 
 window.UnoCloud = {
-
   ready: authReady,
 
   getCurrentUser: () => (
-    authInitialized
-      ? auth.currentUser
-      : currentUser
+    authInitialized ? auth.currentUser : currentUser
   ),
 
   getCurrentUserAsync,
@@ -1280,46 +994,27 @@ window.UnoCloud = {
   signIn: () => startGooglePopup(button),
 
   signOut: async () => {
-
     await signOut(auth);
-
-    currentUser = null;
-
     projectListCache.clear();
-
     renderUser(null);
   },
 
   saveProject,
-
   listProjects,
-
   loadProject,
-
   deleteProject,
-
   describeError,
 
   showActivity: (label) => {
-    showCloudActivity(
-      label || "Synchronisation…",
-      "busy"
-    );
+    showActivity(label || "Synchronisation…", "busy");
   },
 
   finishActivity: (label) => {
-    finishCloudActivity(
-      label || "Terminé",
-      "done"
-    );
+    finishActivity(label || "Terminé", "done");
   },
 
   invalidateProjects: (uid) => {
-
-    if (uid) {
-      projectListCache.delete(uid);
-    } else {
-      projectListCache.clear();
-    }
+    if (uid) projectListCache.delete(uid);
+    else projectListCache.clear();
   }
 };
