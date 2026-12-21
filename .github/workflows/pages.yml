@@ -1,10 +1,11 @@
-name: Publier UNO Studio Web V34
+name: Synchroniser Python et publier UNO Studio Web
 
 on:
   push:
     branches:
       - main
     paths:
+      - 'V*_main.py'
       - 'UNO Studio web V34/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -19,58 +20,222 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Extraire, contrôler et préparer UNO Studio Web V34
+      - name: Installer Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Détecter la version Python à synchroniser
+        id: source
         shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os, re, subprocess
+          from pathlib import Path
+
+          def version(path):
+              m = re.fullmatch(r"V(\d+)_main\.py", path.name, re.I)
+              return int(m.group(1)) if m else -1
+
+          candidates = []
+          before = os.environ.get("BEFORE_SHA", "")
+          current = os.environ.get("CURRENT_SHA", "")
+
+          if (os.environ.get("EVENT_NAME") == "push"
+                  and before and not re.fullmatch(r"0+", before)):
+              result = subprocess.run(
+                  ["git", "diff", "--name-only", before, current],
+                  check=True, capture_output=True, text=True
+              )
+              for name in result.stdout.splitlines():
+                  path = Path(name)
+                  if version(path) >= 0 and path.is_file():
+                      candidates.append(path)
+
+          if not candidates:
+              candidates = [p for p in Path(".").glob("V*_main.py") if version(p) >= 0]
+
+          if not candidates:
+              raise SystemExit("Aucun fichier V<number>_main.py trouvé à la racine du dépôt.")
+
+          selected = max(candidates, key=version)
+          print(f"Version source sélectionnée : {selected.name}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"file={selected.as_posix()}\n")
+              f.write(f"version={version(selected)}\n")
+          PY
+
+      - name: Préparer les fichiers Web
+        shell: bash
+        env:
+          SOURCE_FILE: ${{ steps.source.outputs.file }}
+          SOURCE_VERSION: ${{ steps.source.outputs.version }}
         run: |
           set -euo pipefail
           PROJECT_DIR="UNO Studio web V34"
-          SOURCE_ARCHIVE="$PROJECT_DIR/UNO-Studio-Web-V34-source.zip"
-          BUILD_ROOT="$RUNNER_TEMP/uno-studio-v34-source"
+          WEB_SOURCE="$PROJECT_DIR/web"
+          CONNECTORS_DIR="$PROJECT_DIR/connecteurs-exterieurs"
+          BUILD_ROOT="$RUNNER_TEMP/uno-studio-web-build"
+          WEB_DIR="$BUILD_ROOT/web"
+          SITE_DIR="$GITHUB_WORKSPACE/_site"
 
-          mkdir -p "$BUILD_ROOT" _site
+          test -d "$WEB_SOURCE" || { echo "::error::Dossier Web introuvable : $WEB_SOURCE"; exit 1; }
+          test -d "$CONNECTORS_DIR" || { echo "::error::Dossier des connecteurs introuvable : $CONNECTORS_DIR"; exit 1; }
 
-          # Source prioritaire : l'archive V34 complète stockée dans le dossier du projet.
-          if [ -f "$SOURCE_ARCHIVE" ]; then
-            echo "Archive source trouvée : $SOURCE_ARCHIVE"
-            unzip -tq "$SOURCE_ARCHIVE"
-            unzip -q -o "$SOURCE_ARCHIVE" -d "$BUILD_ROOT"
-            WEB_DIR="$BUILD_ROOT/web"
-            CONNECTORS_DIR="$BUILD_ROOT/connecteurs-exterieurs"
-          else
-            # Compatibilité avec une installation où le dossier web a été extrait.
-            echo "Archive source absente ; utilisation du dossier web extrait."
-            WEB_DIR="$PROJECT_DIR/web"
-            CONNECTORS_DIR="$PROJECT_DIR/connecteurs-exterieurs"
+          mkdir -p "$BUILD_ROOT" "$SITE_DIR"
+          cp -a "$WEB_SOURCE" "$WEB_DIR"
 
-            # Rattrapage des extensions si Windows/GitHub a enregistré ces deux noms sans extension.
-            if [ ! -f "$WEB_DIR/index.html" ] && [ -f "$WEB_DIR/index" ]; then
-              cp "$WEB_DIR/index" "$WEB_DIR/index.html"
-              echo "Nom réparé dans la copie de travail : web/index -> web/index.html"
-            fi
-            if [ ! -f "$WEB_DIR/js/app.js" ] && [ -f "$WEB_DIR/js/app" ]; then
-              cp "$WEB_DIR/js/app" "$WEB_DIR/js/app.js"
-              echo "Nom réparé dans la copie de travail : web/js/app -> web/js/app.js"
-            fi
-            if [ ! -f "$WEB_DIR/css/style.css" ]; then
-              STYLE_SOURCE="$(find "$PROJECT_DIR" -type f \( -name 'style.css' -o -name 'style' \) -print -quit || true)"
-              if [ -n "$STYLE_SOURCE" ]; then
-                mkdir -p "$WEB_DIR/css"
-                cp "$STYLE_SOURCE" "$WEB_DIR/css/style.css"
-                echo "Feuille CSS récupérée depuis : $STYLE_SOURCE"
-              fi
-            fi
+          # Le dépôt conserve volontairement ces trois noms sans extension.
+          if [ ! -f "$WEB_DIR/index.html" ] && [ -f "$WEB_DIR/index" ]; then
+            cp "$WEB_DIR/index" "$WEB_DIR/index.html"
+          fi
+          if [ ! -f "$WEB_DIR/js/app.js" ] && [ -f "$WEB_DIR/js/app" ]; then
+            cp "$WEB_DIR/js/app" "$WEB_DIR/js/app.js"
+          fi
+          if [ ! -f "$WEB_DIR/css/style.css" ] && [ -f "$WEB_DIR/css/style" ]; then
+            cp "$WEB_DIR/css/style" "$WEB_DIR/css/style.css"
           fi
 
+          # Garde-fou : empêcher de publier une page vide si le moteur app a été écrasé.
+          APP_SIZE=$(wc -c < "$WEB_DIR/js/app.js")
+          if [ "$APP_SIZE" -lt 20000 ]; then
+            echo "::error file=$WEB_DIR/js/app.js::Le moteur Web app.js ne fait que $APP_SIZE octets. Publication annulée pour éviter une interface vide. Restaure d'abord le fichier app complet."
+            exit 1
+          fi
+
+          # Extraire du Python les définitions déclaratives communes et générer les données Web.
+          SOURCE_FILE="$GITHUB_WORKSPACE/$SOURCE_FILE" WEB_DIR="$WEB_DIR" SOURCE_VERSION="$SOURCE_VERSION" python - <<'PY'
+          import ast
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          source = Path(os.environ["SOURCE_FILE"])
+          web = Path(os.environ["WEB_DIR"])
+          version = int(os.environ["SOURCE_VERSION"])
+          required = {"CATS", "COLORS", "DEFAULTS", "PARAM_OPTIONS"}
+          tree = ast.parse(source.read_text(encoding="utf-8-sig"), filename=str(source))
+          found = {}
+
+          for node in tree.body:
+              if isinstance(node, ast.Assign):
+                  for target in node.targets:
+                      if isinstance(target, ast.Name) and target.id in required:
+                          found[target.id] = ast.literal_eval(node.value)
+              elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                  if node.target.id in required and node.value is not None:
+                      found[node.target.id] = ast.literal_eval(node.value)
+
+          missing = required - found.keys()
+          if missing:
+              raise SystemExit(
+                  "Constantes Python absentes ou non littérales : " + ", ".join(sorted(missing))
+              )
+
+          cats = found["CATS"]
+          if not isinstance(cats, dict):
+              raise SystemExit("CATS doit être un dictionnaire Python.")
+
+          codegen_path = web / "js" / "codegen.js"
+          codegen = codegen_path.read_text(encoding="utf-8")
+          supported = {}
+          unsupported = []
+          seen = set()
+
+          for category, blocks in cats.items():
+              if not isinstance(category, str) or not isinstance(blocks, list):
+                  raise SystemExit(f"Catégorie invalide dans CATS : {category!r}")
+              supported_blocks = []
+              for item in blocks:
+                  if not isinstance(item, (tuple, list)) or len(item) != 2:
+                      raise SystemExit(f"Définition de bloc invalide : {item!r}")
+                  title, kind = item
+                  if not isinstance(title, str) or not isinstance(kind, str):
+                      raise SystemExit(f"Nom/type de bloc invalide : {item!r}")
+                  if kind in seen:
+                      raise SystemExit(f"Type de bloc dupliqué : {kind}")
+                  seen.add(kind)
+                  # Les composants info_* sont descriptifs et n'ont pas de générateur C++.
+                  implemented = kind.startswith("info_") or bool(
+                      re.search(r"[\"']" + re.escape(kind) + r"[\"']", codegen)
+                  )
+                  if implemented:
+                      supported_blocks.append([title, kind])
+                  else:
+                      unsupported.append((title, kind))
+              supported[category] = supported_blocks
+
+          if not any(supported.values()):
+              raise SystemExit("Aucun bloc Python ne possède de traduction Web reconnue. Publication annulée.")
+
+          data = {
+              "CATS": supported,
+              "COLORS": found["COLORS"],
+              "DEFAULTS": found["DEFAULTS"],
+              "PARAM_OPTIONS": found["PARAM_OPTIONS"],
+              "CATEGORY_OPTIONS": list(supported.keys()) + ["Mes blocs"]
+          }
+
+          blocks_json = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+          blocks_js = (
+              f"/* Données générées automatiquement depuis {source.name}. Ne pas modifier à la main. */\n"
+              "window.UNO_BLOCKS = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n"
+          )
+
+          (web / "data").mkdir(parents=True, exist_ok=True)
+          (web / "js").mkdir(parents=True, exist_ok=True)
+          (web / "data" / "blocks.json").write_text(blocks_json, encoding="utf-8")
+          (web / "js" / "blocks-data.js").write_text(blocks_js, encoding="utf-8")
+          (web / "data" / "source-version.json").write_text(
+              json.dumps({"python_source": source.name, "version": version,
+                          "python_block_count": sum(map(len, cats.values())),
+                          "web_block_count": sum(map(len, supported.values())),
+                          "not_yet_converted": [{"title": t, "type": k} for t, k in unsupported]},
+                         ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8"
+          )
+
+          # Indiquer clairement la version dont proviennent les données sur l'onglet du navigateur.
+          index = web / "index.html"
+          html = index.read_text(encoding="utf-8")
+          html = re.sub(r"<title>.*?</title>",
+                        f"<title>UNO Studio Web — données V{version}</title>",
+                        html, count=1, flags=re.I | re.S)
+          index.write_text(html, encoding="utf-8")
+
+          total_python = sum(map(len, cats.values()))
+          total_web = sum(map(len, supported.values()))
+          print(f"Source : {source.name}")
+          print(f"Blocs Python : {total_python} ; blocs disponibles dans le Web : {total_web}")
+
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as f:
+                  f.write(f"## Synchronisation UNO Studio V{version}\n\n")
+                  f.write(f"- Source : `{source.name}`\n- Blocs Python : **{total_python}**\n- Blocs Web synchronisés : **{total_web}**\n")
+                  if unsupported:
+                      f.write("\n### Blocs à convertir manuellement dans `codegen.js`\n\n")
+                      for title, kind in unsupported:
+                          f.write(f"- {title} (`{kind}`)\n")
+          if unsupported:
+              print("::warning::Certains blocs ne sont pas encore traduits dans le générateur Web : " + ", ".join(k for _, k in unsupported))
+          PY
+
+          # Contrôles de cohérence avant publication.
           required_files=(
             "$WEB_DIR/index.html"
             "$WEB_DIR/css/style.css"
@@ -83,73 +248,77 @@ jobs:
             "$WEB_DIR/js/connectors.js"
             "$WEB_DIR/js/spec-data.js"
             "$WEB_DIR/js/settings.js"
+            "$WEB_DIR/js/firebase-auth.js"
             "$WEB_DIR/data/blocks.json"
             "$WEB_DIR/data/v34-spec.json"
             "$WEB_DIR/img/logo.png"
             "$CONNECTORS_DIR/README.md"
           )
-
-          missing=0
           for file in "${required_files[@]}"; do
             if [ ! -f "$file" ]; then
-              echo "::error file=$file::Fichier V34 manquant : $file"
-              missing=1
+              echo "::error file=$file::Fichier indispensable manquant."
+              exit 1
             fi
           done
-          if [ "$missing" -ne 0 ]; then
-            echo "Le site n'a pas été publié : au moins un fichier indispensable manque."
-            echo "Fichiers présents dans le dossier V34 :"
-            find "$PROJECT_DIR" -maxdepth 5 -type f -print | sort
-            exit 1
-          fi
 
-          echo "Tous les fichiers nécessaires sont présents."
-
-          # Vérifier la syntaxe de chacun des scripts JavaScript.
+          # Vérifier la syntaxe JavaScript (Firebase est un module ES).
           while IFS= read -r -d '' file; do
-            echo "Vérification JavaScript : $file"
-            node --check "$file"
+            echo "Vérification : $file"
+            if [[ "$file" == *firebase-auth.js ]]; then
+              node --input-type=module --check < "$file"
+            else
+              node --check "$file"
+            fi
           done < <(find "$WEB_DIR/js" -maxdepth 1 -type f -name '*.js' -print0)
 
-          # Vérifier les deux fichiers de données JSON.
-          python3 -m json.tool "$WEB_DIR/data/blocks.json" > /dev/null
-          python3 -m json.tool "$WEB_DIR/data/v34-spec.json" > /dev/null
+          python -m json.tool "$WEB_DIR/data/blocks.json" >/dev/null
+          python -m json.tool "$WEB_DIR/data/v34-spec.json" >/dev/null
+          python -m json.tool "$WEB_DIR/data/source-version.json" >/dev/null
 
-          # Vérifier que les fichiers locaux référencés par index.html existent.
-          WEB_DIR="$WEB_DIR" python3 - <<'PY'
+          # Tester le générateur JS sur les scénarios de référence existants.
+          TEST_DIR="$RUNNER_TEMP/uno-studio-web-tests"
+          mkdir -p "$TEST_DIR/web/js" "$TEST_DIR/tests"
+          cp "$WEB_DIR/js/blocks-data.js" "$TEST_DIR/web/js/blocks-data.js"
+          cp "$WEB_DIR/js/codegen.js" "$TEST_DIR/web/js/codegen.js"
+          cp "$PROJECT_DIR/tests/run_js.js" "$TEST_DIR/tests/run_js.js"
+          cp "$PROJECT_DIR/tests/scenarios.json" "$TEST_DIR/scenarios.json"
+          (cd "$TEST_DIR" && node tests/run_js.js)
+          rm -f "$TEST_DIR/js_out.json"
+
+          # Vérifier les ressources locales référencées dans index.html.
+          WEB_DIR="$WEB_DIR" python - <<'PY'
           import os
           from html.parser import HTMLParser
           from pathlib import Path
-          root = Path(os.environ['WEB_DIR'])
+          root = Path(os.environ["WEB_DIR"])
           class Refs(HTMLParser):
               def __init__(self):
-                  super().__init__(); self.refs=[]
+                  super().__init__(); self.refs = []
               def handle_starttag(self, tag, attrs):
-                  attrs=dict(attrs)
-                  for key in ('src','href'):
-                      value=attrs.get(key)
-                      if value and not value.startswith(('http://','https://','data:','#','javascript:','mailto:')):
-                          self.refs.append(value.split('?',1)[0].split('#',1)[0])
-          parser=Refs()
-          parser.feed((root/'index.html').read_text(encoding='utf-8'))
-          missing=[v for v in parser.refs if not (root/v).is_file()]
+                  attrs = dict(attrs)
+                  for key in ("src", "href"):
+                      value = attrs.get(key)
+                      if value and not value.startswith(("http://", "https://", "data:", "#", "javascript:", "mailto:")):
+                          self.refs.append(value.split("?", 1)[0].split("#", 1)[0])
+          parser = Refs()
+          parser.feed((root / "index.html").read_text(encoding="utf-8"))
+          missing = [v for v in parser.refs if not (root / v).is_file()]
           if missing:
-              raise SystemExit('Ressources locales absentes : '+', '.join(missing))
+              raise SystemExit("Ressources locales absentes : " + ", ".join(missing))
           print(f"Ressources HTML vérifiées : {len(parser.refs)} OK")
           PY
 
-          # Construire le site Pages : le contenu de web/ devient la racine publique.
-          cp -a "$WEB_DIR/." _site/
-          cp -a "$CONNECTORS_DIR" _site/connecteurs-exterieurs
-          touch _site/.nojekyll
+          # Préparer l'artefact Pages. Les fichiers sources sans extension restent dans le dépôt.
+          cp -a "$WEB_DIR/." "$SITE_DIR/"
+          rm -f "$SITE_DIR/index" "$SITE_DIR/js/app" "$SITE_DIR/css/style"
+          cp -a "$CONNECTORS_DIR" "$SITE_DIR/connecteurs-exterieurs"
+          touch "$SITE_DIR/.nojekyll"
 
-          test -f _site/index.html
-          test -f _site/css/style.css
-          test -f _site/js/app.js
-          test -f _site/connecteurs-exterieurs/README.md
-
-          echo "Contenu prêt à publier :"
-          find _site -type f -print | sort
+          test -s "$SITE_DIR/index.html"
+          test -s "$SITE_DIR/css/style.css"
+          test -s "$SITE_DIR/js/app.js"
+          test -s "$SITE_DIR/js/blocks-data.js"
+          echo "Site Web préparé pour UNO Studio V${SOURCE_VERSION}."
 
       - name: Configurer GitHub Pages
         uses: actions/configure-pages@v5
@@ -157,8 +326,18 @@ jobs:
       - name: Créer l'artefact GitHub Pages
         uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages
           path: _site
+          retention-days: 1
+          include-hidden-files: true
 
-      - name: Publier UNO Studio Web V34
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publier UNO Studio Web
         id: deployment
         uses: actions/deploy-pages@v4
