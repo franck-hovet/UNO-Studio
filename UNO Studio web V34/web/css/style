@@ -718,30 +718,30 @@ body.theme-light ::-webkit-scrollbar-thumb{background:#94a3b8;background-clip:pa
 }
 
 
-/* ===== Connexion Google / Firebase ===== */
-.google-auth-wrap{position:relative;display:flex;align-items:center;flex:none}
-.google-auth-btn{height:24px;max-width:180px;padding:0 8px;gap:7px;white-space:nowrap;color:var(--sub);overflow:hidden}
-.google-auth-btn:hover:not(:disabled){color:var(--title)}
-.google-auth-mark{font:700 17px/1 Arial,sans-serif;background:conic-gradient(from -45deg,#4285f4 0 25%,#34a853 25% 48%,#fbbc05 48% 70%,#ea4335 70% 86%,#4285f4 86%);background-clip:text;-webkit-background-clip:text;color:transparent;flex:none}
-.google-auth-avatar{width:19px;height:19px;flex:none;border-radius:50%;object-fit:cover;border:1px solid var(--field-line)}
-.google-auth-btn #google-auth-label{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.google-auth-menu{position:absolute;z-index:80;right:0;bottom:calc(100% + 9px);width:min(290px,calc(100vw - 20px));padding:12px;background:var(--dlg);color:var(--dlg-fg);border:1px solid var(--field-line);border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.38)}
-.google-auth-menu[hidden],.google-auth-avatar[hidden],.google-auth-menu-avatar[hidden],.google-auth-initial[hidden]{display:none!important}
+/* ===== Compte Google Firebase : bouton rond fixe dans la barre d'etat ===== */
+#statusbar{position:relative;z-index:60}
+#btn-fullscreen{flex:0 0 30px;width:30px;height:26px;margin-right:2px}
+.google-auth-wrap{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;min-width:30px;height:30px}
+.google-auth-btn{display:flex;align-items:center;justify-content:center;flex:none;width:29px;height:29px;min-width:29px;padding:0;border:1px solid var(--field-line);border-radius:50%;background:var(--field);color:var(--sub);overflow:hidden}
+.google-auth-btn:hover:not(:disabled){background:var(--item-hover);border-color:var(--accent);color:var(--title)}
+.google-auth-btn svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.google-auth-avatar{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.google-auth-avatar[hidden],.google-auth-menu-avatar[hidden],.google-auth-initial[hidden],.google-auth-menu[hidden]{display:none!important}
+.google-auth-menu{position:fixed;z-index:1000;right:10px;bottom:42px;width:min(290px,calc(100vw - 20px));padding:12px;background:var(--dlg);color:var(--dlg-fg);border:1px solid var(--field-line);border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.42)}
 .google-auth-profile{display:flex;align-items:center;gap:10px;min-width:0;margin-bottom:12px}
-.google-auth-menu-avatar,.google-auth-initial{width:38px;height:38px;flex:none;border-radius:50%;object-fit:cover}
+.google-auth-menu-avatar,.google-auth-initial{width:40px;height:40px;flex:none;border-radius:50%;object-fit:cover}
 .google-auth-menu-avatar{border:1px solid var(--field-line)}
 .google-auth-initial{display:flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-size:17px;font-weight:700}
-.google-auth-user-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.google-auth-user-text{display:flex;flex-direction:column;gap:3px;min-width:0}
 .google-auth-user-text strong,.google-auth-user-text small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .google-auth-user-text strong{font-size:12px;color:var(--title)}
 .google-auth-user-text small{font-size:11px;color:var(--muted)}
-.google-auth-signout{width:100%;height:32px;justify-content:center;background:var(--btn);border:1px solid var(--btn-line);border-radius:7px;color:var(--field-fg)}
+.google-auth-action{display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:34px;margin-top:6px;padding:0 10px;border:1px solid var(--btn-line);border-radius:7px;background:var(--btn);color:var(--field-fg);font-size:12px}
+.google-auth-action:hover{background:var(--item-hover)}
+.google-auth-action.danger{color:#f87171}
 @media (max-width:900px){
-  #statusbar .google-auth-btn{height:24px;padding:0 6px;gap:5px}
-}
-@media (max-width:560px){
-  #statusbar .google-auth-btn{width:30px;min-width:30px;height:24px;padding:0;justify-content:center}
-  #statusbar .google-auth-btn #google-auth-label{display:none}
-  #statusbar .google-auth-mark{font-size:18px}
-  #statusbar .google-auth-avatar{width:20px;height:20px}
+  #statusbar{overflow:visible}
+  #statusbar #btn-fullscreen{flex:0 0 28px;width:28px}
+  #statusbar .google-auth-wrap{flex:0 0 30px;width:30px}
+  .google-auth-menu{bottom:36px;right:8px}
 }
