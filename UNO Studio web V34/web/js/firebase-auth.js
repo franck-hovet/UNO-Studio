@@ -37,7 +37,7 @@ const firebaseConfig = {
   measurementId: "G-6QNHLQYJ6Q"
 };
 
-const app = initializeApp(appConfig, "uno-studio-web-auth");
+const app = initializeApp(firebaseConfig, "uno-studio-web-auth");
 const auth = getAuth(app);
 const db = getFirestore(app);
 
