@@ -202,20 +202,22 @@
     if (saveButton) saveButton.disabled = true;
     if (saveLabel) saveLabel.textContent = 'Enregistrement…';
     try {
-      // Une copie locale est conservée à chaque tentative, même si le réseau est indisponible.
-      saveLocal();
       const cloud = window.UnoCloud;
       if (!cloud) {
-        status('Copie locale enregistrée. Le service Google est indisponible pour le moment.');
+        status('Service Google indisponible.');
+        await info('Enregistrement cloud', 'Le service Google n’est pas encore initialisé. Recharge UNO Studio puis réessaie.');
         return;
       }
       status('Vérification du compte Google…');
-      await cloud.ready;
-      const user = cloud.getCurrentUserAsync ? await cloud.getCurrentUserAsync() : cloud.getCurrentUser();
+      const user = cloud.getCurrentUserAsync
+        ? await cloud.getCurrentUserAsync()
+        : (await cloud.ready, cloud.getCurrentUser());
       if (!user) {
-        status('Copie locale enregistrée. Connecte-toi avec le rond du compte pour sauvegarder dans le cloud.');
+        await info('Compte Google non connecté', 'Pour enregistrer dans le cloud, connecte-toi d’abord avec le bouton rond en bas à droite, puis relance Enregistrer. Tu peux aussi choisir « Dans ce navigateur ».');
         return;
       }
+      // Toujours conserver une copie locale de secours, même lorsque la destination choisie est le cloud.
+      saveLocal();
       if (S.cloudOwnerUid !== user.uid) {
         S.cloudProjectId = null;
         S.cloudOwnerUid = user.uid;
@@ -229,6 +231,17 @@
       );
       S.cloudProjectId = saved.id;
       S.cloudOwnerUid = user.uid;
+      // Mémoriser le lien cloud dans la copie locale : après rechargement,
+      // le projet continuera à mettre à jour le même document au lieu d'en créer un doublon.
+      if (S.projectId) {
+        const localProjects = LS.get('projects', []);
+        const localProject = localProjects.find((item) => item.id === S.projectId);
+        if (localProject) {
+          localProject.cloudProjectId = saved.id;
+          localProject.cloudOwnerUid = user.uid;
+          LS.set('projects', localProjects);
+        }
+      }
       recordProgramHistory('Enregistrement sur le compte Google');
       S.dirty = false;
       status('Projet enregistré sur ton compte Google.');
@@ -242,6 +255,58 @@
       savingToAccount = false;
       if (saveButton) saveButton.disabled = false;
       if (saveLabel) saveLabel.textContent = oldLabel || 'Enregistrer';
+    }
+  }
+
+  // Ctrl+S et le bouton Enregistrer demandent toujours où conserver le projet.
+  async function chooseSaveDestination() {
+    if (!commitPendingCodeEdit()) return;
+    const cloud = window.UnoCloud;
+    let user = null;
+    try {
+      if (cloud) {
+        user = cloud.getCurrentUserAsync
+          ? await cloud.getCurrentUserAsync()
+          : (await cloud.ready, cloud.getCurrentUser());
+      }
+    } catch (err) {
+      console.warn('UNO Studio : état Google indisponible au moment du choix d’enregistrement.', err);
+    }
+
+    const choice = await modal('Enregistrer le projet', (body) => {
+      body.innerHTML = `
+        <div class="note">Choisis où enregistrer ton projet.</div>
+        <div style="border:1px solid var(--field-line);border-radius:8px;padding:10px">
+          <b>Dans ce navigateur</b>
+          <div class="muted">Enregistre une copie locale sur cet appareil. Elle ne sera pas automatiquement disponible sur tes autres appareils.</div>
+        </div>
+        <div style="border:1px solid var(--field-line);border-radius:8px;padding:10px">
+          <b>Dans mon compte Google</b>
+          <div class="muted">${user ? `Connecté : ${esc(user.email || user.displayName || 'compte Google')}. Le projet sera disponible sur tes autres appareils.` : 'Aucun compte Google connecté. Connecte-toi avec le bouton rond en bas à droite avant de choisir cette destination.'}</div>
+        </div>`;
+      return {};
+    }, [
+      { label: 'Annuler', value: null },
+      { label: 'Dans ce navigateur', value: 'local' },
+      { label: 'Dans mon compte Google', cls: 'primary', value: 'cloud' }
+    ], { width: '540px' });
+
+    if (choice === 'local') {
+      const saved = saveLocal();
+      if (saved) {
+        recordProgramHistory('Enregistrement local');
+        status('Projet enregistré dans ce navigateur.');
+      } else {
+        status('Impossible d’enregistrer : espace de stockage du navigateur plein.');
+      }
+      return;
+    }
+    if (choice === 'cloud') {
+      if (!user) {
+        await info('Compte Google non connecté', 'Connecte-toi avec le bouton rond en bas à droite, puis clique à nouveau sur Enregistrer et choisis « Dans mon compte Google ».');
+        return;
+      }
+      await saveToAccount();
     }
   }
   function openFile() { $('#file-input').value = ''; $('#file-input').click(); }
@@ -482,12 +547,13 @@
         cloudBox.innerHTML = `<div class="muted">${esc(message)}</div>`;
         return;
       }
-      if (!remoteUser) {
-        cloudBox.innerHTML = '<div class="note">Connecte-toi avec le bouton rond de ton compte Google pour retrouver tes projets sur tes autres appareils.</div><button type="button" class="primary" data-cloud-login>Se connecter avec Google</button>';
+      // Ne jamais afficher « déconnecté » pendant que Firebase restaure encore la session.
+      if (cloudLoading) {
+        cloudBox.innerHTML = '<div class="muted">Vérification du compte et chargement des projets…</div>';
         return;
       }
-      if (cloudLoading) {
-        cloudBox.innerHTML = '<div class="muted">Chargement de la liste de tes projets…</div>';
+      if (!remoteUser) {
+        cloudBox.innerHTML = '<div class="note">Aucun compte Google connecté. Connecte-toi avec le bouton rond en bas à droite pour retrouver tes projets sur tes autres appareils.</div><button type="button" class="primary" data-cloud-login>Se connecter avec Google</button>';
         return;
       }
       if (!remoteList.length) {
@@ -506,7 +572,7 @@
       cloudLoading = true;
       renderCloudProjects();
       try {
-        // Attendre la restauration Firebase et lire exactement le même utilisateur
+        // Le getter attend la restauration Firebase et renvoie la session active actuelle.
         // que celui affiché dans le bouton de compte.
         await cloud.ready;
         const user = cloud.getCurrentUserAsync
@@ -592,7 +658,9 @@
           } else if (localOpen) {
             const p = localList[Number(localOpen.getAttribute('data-local-open'))];
             if (p) {
-              restore(p.data); S.projectId = p.id; S.cloudProjectId = null; S.cloudOwnerUid = null;
+              restore(p.data); S.projectId = p.id;
+              S.cloudProjectId = p.cloudProjectId || null;
+              S.cloudOwnerUid = p.cloudOwnerUid || null;
               S.history = []; saveHistory(); overlay.hidden = true; overlay.innerHTML = '';
               status('Projet local ouvert : ' + p.name);
             }
@@ -672,7 +740,7 @@
   function openHelp() {
     info('Aide — ' + APP, `Créer un programme\n• Double-cliquez (ou glissez) un bloc de la bibliothèque vers l’organigramme.\n• Reliez les blocs : cliquez sur un bloc puis sur le suivant, ou cliquez sur un rond de sortie puis sur le bloc cible. Le bloc SI / SINON utilise OUI puis NON.\n• Mode « Sélection » : cadre de sélection. Mode « Déplacer » : glissez les blocs.\n• RÉPÉTER : bouton « ✎ Choisir », cliquez les blocs à répéter, puis « ✓ Terminer ».\n• Clic droit sur un bloc ou une liaison pour le menu contextuel.\n• Ctrl + molette : zoom. Alt + glisser ou bouton du milieu : déplacer la vue.\n\nLe code Arduino est généré en continu dans le panneau du bas.\nCompiler, téléverser, ports USB, bibliothèques Arduino et IA nécessitent des connecteurs extérieurs (dossier connecteurs-exterieurs/).`);
   }
-  const SC = () => [['new', 'Nouveau projet', 'Ctrl+N', newProject], ['open', 'Ouvrir un projet', 'Ctrl+O', openFile], ['save', 'Enregistrer sur le compte Google', 'Ctrl+S', saveToAccount], ['saveas', 'Télécharger une copie…', 'Ctrl+Shift+S', saveToFile],
+  const SC = () => [['new', 'Nouveau projet', 'Ctrl+N', newProject], ['open', 'Ouvrir un projet', 'Ctrl+O', openFile], ['save', 'Enregistrer… (navigateur ou compte Google)', 'Ctrl+S', chooseSaveDestination], ['saveas', 'Télécharger une copie…', 'Ctrl+Shift+S', saveToFile],
     ['undo', 'Annuler', 'Ctrl+Z', undo], ['redo', 'Rétablir', 'Ctrl+Y', redo], ['redo2', 'Rétablir (touche alternative)', 'Ctrl+Shift+Z', redo], ['compile', 'Compiler / vérifier le programme', 'F5', compile], ['upload', 'Téléverser sur la carte', 'Ctrl+U', upload],
     ['panel', 'Afficher / masquer le panneau de droite', 'Ctrl+B', toggleRight], ['guide', 'Ouvrir l’aide', 'F1', openHelp], ['find', 'Rechercher un bloc', 'Ctrl+F', () => { $('#lib-search').focus(); $('#lib-search').select(); }],
     ['fit', 'Adapter la vue au logigramme', 'Ctrl+0', () => editor.fitAll()], ['selall', 'Sélectionner tous les blocs', 'Ctrl+Shift+A', selectAll], ['dup', 'Dupliquer la sélection', 'Ctrl+D', duplicateSelected], ['align', 'Aligner les blocs sélectionnés', 'Ctrl+L', align],
@@ -752,7 +820,7 @@
   function toggleFullscreen() { const on = !document.fullscreenElement; (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => status('Plein écran refusé par le navigateur.')); status(on ? 'Plein écran activé — F11 ou le bouton en bas à droite pour quitter.' : 'Plein écran désactivé.'); }
   document.addEventListener('fullscreenchange', () => { $('#btn-fullscreen').innerHTML = fsIcon(!!document.fullscreenElement); $('#btn-fullscreen').title = document.fullscreenElement ? 'Quitter le plein écran (F11)' : 'Plein écran (F11)'; });
   // ---------- liaison avec l'interface ----------
-  const act = { new: newProject, open: openFile, save: saveToAccount, undo, redo, libraries: () => needs('libraries'), history: openHistory, projects: openProjects, help: openHelp };
+  const act = { new: newProject, open: openFile, save: chooseSaveDestination, undo, redo, libraries: () => needs('libraries'), history: openHistory, projects: openProjects, help: openHelp };
   document.querySelectorAll('#topbar .nav').forEach((b) => {
     const label = b.querySelector('span');
     if (label) {
@@ -876,7 +944,7 @@
   window.addEventListener('unhandledrejection', (e) => logError('Promesse rejetée : ' + (e.reason && e.reason.message || e.reason)));
   // ---------- démarrage ----------
   applyPrefs(); populate(); newProject(); status('UNO Studio V34 : démarrage terminé.');
-  if (S.prefs.open_last_project) { const l = LS.get('projects', [])[0]; if (l) { restore(l.data); S.projectId = l.id; S.history = []; saveHistory(); } }
+  if (S.prefs.open_last_project) { const l = LS.get('projects', [])[0]; if (l) { restore(l.data); S.projectId = l.id; S.cloudProjectId = l.cloudProjectId || null; S.cloudOwnerUid = l.cloudOwnerUid || null; S.history = []; saveHistory(); } }
   updateStatusRight();
   window.UnoStudio = { editor, S, serialize, restore, generate };
 })();
