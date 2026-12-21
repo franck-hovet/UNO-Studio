@@ -800,3 +800,93 @@ body.theme-light ::-webkit-scrollbar-thumb{background:#94a3b8;background-clip:pa
   #statusbar .google-auth-wrap{flex-basis:32px;width:32px;min-width:32px;height:28px;margin-right:1px}
   #statusbar .google-auth-btn{flex-basis:28px;width:28px;min-width:28px;height:28px;min-height:28px}
 }
+
+
+/* ===== Correctif V34 : fenêtre Mes projets, croix et affichage mobile ===== */
+#overlay{
+  z-index:9990;
+  box-sizing:border-box;
+  padding:10px;
+  overflow:hidden;
+}
+.dlg-titlebar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex:0 0 auto;
+  min-width:0;
+}
+.dlg-titlebar h3{flex:1;min-width:0}
+.dlg-close{
+  flex:0 0 32px;
+  width:32px;
+  min-width:32px;
+  height:32px;
+  padding:0;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:1px solid var(--field-line);
+  border-radius:8px;
+  background:var(--field);
+  color:var(--title);
+  font-size:23px;
+  line-height:1;
+  cursor:pointer;
+}
+.dlg-close:hover{background:var(--item-hover);border-color:var(--accent)}
+.projectsdlg{
+  width:min(760px,calc(100vw - 24px))!important;
+  max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - 24px);
+  overflow:hidden;
+  box-sizing:border-box;
+}
+.projectsdlg>.dlg-body{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  padding-right:2px;
+}
+.projectsdlg .cloud-project-list,
+.projectsdlg #local-project-list{
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  min-width:0;
+}
+.projectsdlg .cloud-project-list .row,
+.projectsdlg #local-project-list .row{
+  min-width:0;
+  flex-wrap:wrap;
+}
+.projectsdlg .cloud-project-list .row>div,
+.projectsdlg #local-project-list .row>div{overflow-wrap:anywhere}
+
+@media (max-width:900px){
+  #overlay{
+    align-items:center;
+    justify-content:center;
+    padding-top:max(8px,env(safe-area-inset-top));
+    padding-right:max(8px,env(safe-area-inset-right));
+    padding-bottom:max(8px,env(safe-area-inset-bottom));
+    padding-left:max(8px,env(safe-area-inset-left));
+  }
+  .projectsdlg{
+    width:100%!important;
+    max-width:100%;
+    height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)));
+    max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)));
+    padding:12px;
+    border-radius:12px;
+  }
+  .projectsdlg>.dlg-body{padding-bottom:10px}
+  .projectsdlg .cloud-project-list .row,
+  .projectsdlg #local-project-list .row{gap:6px!important}
+  .projectsdlg .cloud-project-list .row button,
+  .projectsdlg #local-project-list .row button{min-height:34px;padding:0 9px}
+}
