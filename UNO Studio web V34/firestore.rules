@@ -1,8 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Chaque utilisateur peut lire, créer, modifier et supprimer uniquement ses propres projets.
+    // Un utilisateur peut accéder uniquement à ses projets et à leur index léger.
     match /users/{uid}/projects/{projectId} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /users/{uid}/projectIndex/{projectId} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
   }
