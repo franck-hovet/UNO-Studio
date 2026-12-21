@@ -111,26 +111,27 @@
       <div id="right-ai" hidden></div>
     </aside>
   </main>
-  <footer id="statusbar"><span id="status">Prêt.</span><span class="spacer"></span><span id="status-right"></span><span class="sb-item" id="sb-project">Projet : Mon projet</span><span class="sb-item">IA : —</span>
+  <footer id="statusbar">
+    <button id="btn-fullscreen" class="sb-btn sq2" title="Plein écran sans barre du navigateur (F11)" aria-label="Plein écran"></button>
+    <span id="status">Prêt.</span><span class="spacer"></span><span id="status-right"></span>
+    <span class="sb-item" id="sb-project">Projet : Mon projet</span><span class="sb-item">IA : —</span>
+    <button id="btn-settings" class="sb-btn"><i data-ic="gear" data-sz="16"></i><span>Paramètres</span></button>
     <div id="google-auth-wrap" class="google-auth-wrap">
-      <button id="btn-google-auth" class="sb-btn google-auth-btn" type="button" aria-haspopup="true" aria-expanded="false" title="Se connecter avec Google">
-        <span id="google-auth-mark" class="google-auth-mark" aria-hidden="true">G</span>
+      <button id="btn-google-auth" class="sb-btn google-auth-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Compte Google" title="Se connecter avec Google">
+        <svg id="google-auth-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 12a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2Z"/><path d="M5.5 19.2c1.2-3 3.4-4.5 6.5-4.5s5.3 1.5 6.5 4.5"/></svg>
         <img id="google-auth-avatar" class="google-auth-avatar" alt="" hidden>
-        <span id="google-auth-label">Connexion Google</span>
       </button>
       <div id="google-auth-menu" class="google-auth-menu" role="dialog" aria-label="Compte Google" hidden>
         <div class="google-auth-profile">
           <img id="google-auth-menu-avatar" class="google-auth-menu-avatar" alt="" hidden>
-          <span id="google-auth-initial" class="google-auth-initial" aria-hidden="true" hidden>G</span>
-          <div class="google-auth-user-text">
-            <strong id="google-auth-name">Compte Google</strong>
-            <small id="google-auth-email"></small>
-          </div>
+          <span id="google-auth-initial" class="google-auth-initial" aria-hidden="true" hidden>U</span>
+          <div class="google-auth-user-text"><strong id="google-auth-name">Compte Google</strong><small id="google-auth-email"></small></div>
         </div>
-        <button id="btn-google-signout" class="google-auth-signout" type="button">Se déconnecter</button>
+        <button id="btn-google-switch" class="google-auth-action" type="button">Changer de compte Google</button>
+        <button id="btn-google-signout" class="google-auth-action danger" type="button">Se déconnecter</button>
       </div>
     </div>
-    <button id="btn-settings" class="sb-btn"><i data-ic="gear" data-sz="16"></i><span>Paramètres</span></button><button id="btn-fullscreen" class="sb-btn sq2" title="Plein écran sans barre du navigateur (F11)"></button></footer>
+  </footer>
   <nav id="mobile-nav" aria-label="Navigation rapide">
     <button type="button" data-mobile-view="canvas" class="active" aria-pressed="true" title="Afficher l’organigramme">
       <i data-ic="grid" data-sz="19"></i><span>Organigramme</span>
