@@ -16,15 +16,72 @@
   const overlay = $('#overlay');
   function modal(title, build, buttons, opts) {
     return new Promise((resolve) => {
-      const d = document.createElement('div'); d.className = 'dlg'; if (opts && opts.width) d.style.width = opts.width;
-      const h = document.createElement('h3'); h.textContent = title; d.appendChild(h);
-      const body = document.createElement('div'); body.style.cssText = 'display:flex;flex-direction:column;gap:9px;min-height:0'; d.appendChild(body); const ctl = build(body, d) || {};
-      const bar = document.createElement('div'); bar.className = 'btns'; d.appendChild(bar);
-      const close = (v) => { overlay.hidden = true; overlay.innerHTML = ''; document.removeEventListener('keydown', onKey, true); resolve(v); };
-      (buttons || [{ label: 'Fermer', value: null }]).forEach((b) => { const x = document.createElement('button'); x.textContent = b.label; if (b.cls) x.className = b.cls; x.onclick = () => { const v = b.get ? b.get(ctl) : b.value; if (v === false) return; close(v); }; bar.appendChild(x); });
-      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(null); } };
-      document.addEventListener('keydown', onKey, true); overlay.innerHTML = ''; overlay.appendChild(d); overlay.hidden = false;
-      const f = d.querySelector('input,textarea,select'); if (f) setTimeout(() => f.focus(), 30);
+      const options = opts || {};
+      const d = document.createElement('div');
+      d.className = 'dlg' + (options.className ? ' ' + options.className : '');
+      if (options.width) d.style.width = options.width;
+
+      const onKey = (e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          close(null);
+        }
+      };
+      const close = (v) => {
+        overlay.hidden = true;
+        overlay.innerHTML = '';
+        document.removeEventListener('keydown', onKey, true);
+        resolve(v);
+      };
+
+      const head = document.createElement('div');
+      head.className = 'dlg-titlebar';
+      const h = document.createElement('h3');
+      h.textContent = title;
+      head.appendChild(h);
+
+      if (options.closeX) {
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'dlg-close';
+        x.textContent = '×';
+        x.title = 'Fermer';
+        x.setAttribute('aria-label', 'Fermer la fenêtre');
+        x.addEventListener('click', () => close(null));
+        head.appendChild(x);
+      }
+      d.appendChild(head);
+
+      const body = document.createElement('div');
+      body.className = 'dlg-body';
+      body.style.cssText = 'display:flex;flex-direction:column;gap:9px;min-height:0';
+      d.appendChild(body);
+      const ctl = build(body, d) || {};
+
+      const bar = document.createElement('div');
+      bar.className = 'btns';
+      const actionButtons = buttons === undefined
+        ? [{ label: 'Fermer', value: null }]
+        : buttons;
+      (actionButtons || []).forEach((b) => {
+        const x = document.createElement('button');
+        x.textContent = b.label;
+        if (b.cls) x.className = b.cls;
+        x.onclick = () => {
+          const v = b.get ? b.get(ctl) : b.value;
+          if (v === false) return;
+          close(v);
+        };
+        bar.appendChild(x);
+      });
+      if (bar.childElementCount) d.appendChild(bar);
+
+      document.addEventListener('keydown', onKey, true);
+      overlay.innerHTML = '';
+      overlay.appendChild(d);
+      overlay.hidden = false;
+      const f = d.querySelector('input,textarea,select');
+      if (f) setTimeout(() => f.focus(), 30);
     });
   }
   const info = (title, text) => modal(title, (b) => { b.innerHTML = `<div style="white-space:pre-wrap;max-width:560px">${esc(text)}</div>`; }, [{ label: 'OK', cls: 'primary', value: true }]);
@@ -239,6 +296,9 @@
         if (localProject) {
           localProject.cloudProjectId = saved.id;
           localProject.cloudOwnerUid = user.uid;
+          localProject.cloudUpdatedMillis = Date.now();
+          localProject.data = data;
+          localProject.name = $('#project-name').value || 'Mon projet';
           LS.set('projects', localProjects);
         }
       }
@@ -521,12 +581,13 @@
 
   // ---------- fenêtres : projets, historique, aide, paramètres ----------
   async function openProjects() {
-    const localList = LS.get('projects', []);
+    let localList = LS.get('projects', []);
     const cloud = window.UnoCloud;
     let remoteList = [];
     let remoteUser = null;
     let cloudBox = null;
     let localBox = null;
+    let accountLabel = null;
     let cloudLoading = false;
     let cloudRefreshSequence = 0;
     let authChangeHandler = null;
@@ -538,7 +599,83 @@
         localBox.innerHTML = '<div class="muted">Aucune copie locale enregistrée.</div>';
         return;
       }
-      localBox.innerHTML = localList.map((p, i) => `<div class="row" style="display:flex;gap:8px;align-items:center;border:1px solid var(--field-line);border-radius:6px;padding:8px"><div style="flex:1;min-width:0"><b>${esc(p.name)}</b><br><span class="muted">${esc(new Date(p.date).toLocaleString('fr-FR'))} • ${p.nodes || 0} bloc(s) • Local</span></div><button data-local-open="${i}" class="primary">Ouvrir</button><button data-local-delete="${i}" class="danger">Supprimer</button></div>`).join('');
+      localBox.innerHTML = localList.map((p, i) => {
+        const synced = Boolean(p.cloudProjectId && p.cloudOwnerUid);
+        const label = synced ? 'Copie locale • synchronisée Google' : 'Copie locale';
+        return `<div class="row" style="display:flex;gap:8px;align-items:center;border:1px solid var(--field-line);border-radius:6px;padding:8px"><div style="flex:1;min-width:0"><b>${esc(p.name)}</b><br><span class="muted">${esc(new Date(p.date).toLocaleString('fr-FR'))} • ${p.nodes || 0} bloc(s) • ${label}</span></div><button data-local-open="${i}" class="primary">Ouvrir</button><button data-local-delete="${i}" class="danger">Supprimer</button></div>`;
+      }).join('');
+    }
+
+    function upsertCloudProjectLocally(project, uid, summary, force) {
+      if (!project || !project.data || !Array.isArray(project.data.nodes)) return null;
+      const remoteMillis = project.updatedAt && project.updatedAt.toDate
+        ? project.updatedAt.toDate().getTime()
+        : (summary && summary.updatedMillis) || Date.now();
+      let local = localList.find((item) =>
+        item.cloudProjectId === project.id && item.cloudOwnerUid === uid
+      );
+      if (!local) {
+        const localId = 'cloud_' + uid.slice(0, 8) + '_' + project.id;
+        local = localList.find((item) => item.id === localId);
+        if (!local) {
+          local = { id: localId };
+          localList.unshift(local);
+        }
+      }
+      if (!force && local.cloudProjectId) {
+        const lastCloudMillis = Number(local.cloudUpdatedMillis || 0);
+        const localSavedMillis = Date.parse(local.date || '') || 0;
+        // Ne pas écraser une copie locale modifiée après sa dernière synchronisation
+        // tant que le cloud n'a pas une version plus récente.
+        if (lastCloudMillis >= remoteMillis ||
+            (localSavedMillis > lastCloudMillis + 1500 && localSavedMillis >= remoteMillis)) {
+          return local.id;
+        }
+      }
+      Object.assign(local, {
+        name: project.name || (summary && summary.name) || 'Projet sans nom',
+        date: new Date(remoteMillis).toISOString(),
+        nodes: Number(project.nodes) || project.data.nodes.length,
+        data: project.data,
+        cloudProjectId: project.id,
+        cloudOwnerUid: uid,
+        cloudUpdatedMillis: remoteMillis
+      });
+      LS.set('projects', localList);
+      return local.id;
+    }
+
+    async function syncCloudCopiesToLocal(summaries, uid) {
+      if (!cloud || !uid || !Array.isArray(summaries) || !summaries.length) return;
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < summaries.length) {
+          const summary = summaries[cursor++];
+          const activeUser = cloud.getCurrentUserAsync
+            ? await cloud.getCurrentUserAsync()
+            : cloud.getCurrentUser();
+          if (!activeUser || activeUser.uid !== uid) return;
+          const local = localList.find((item) =>
+            item.cloudProjectId === summary.id && item.cloudOwnerUid === uid
+          );
+          if (local && Number(local.cloudUpdatedMillis || 0) >= Number(summary.updatedMillis || 0)) continue;
+          try {
+            const project = await cloud.loadProject(summary.id);
+            const afterLoadUser = cloud.getCurrentUserAsync
+              ? await cloud.getCurrentUserAsync()
+              : cloud.getCurrentUser();
+            if (!afterLoadUser || afterLoadUser.uid !== uid) return;
+            if (project) upsertCloudProjectLocally(project, uid, summary, false);
+          } catch (error) {
+            console.warn('UNO Studio : synchronisation locale ignorée pour', summary.id, error);
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(3, summaries.length) }, worker));
+      if (cloudBox?.isConnected) {
+        localList = LS.get('projects', []);
+        renderLocalProjects();
+      }
     }
 
     function renderCloudProjects(message) {
@@ -580,13 +717,16 @@
           : cloud.getCurrentUser();
         if (requestId !== cloudRefreshSequence || !cloudBox?.isConnected) return;
         remoteUser = user || null;
+        if (accountLabel) accountLabel.textContent = remoteUser
+          ? `Compte connecté : ${remoteUser.email || remoteUser.displayName || 'Google'}`
+          : 'Aucun compte Google connecté';
         if (!remoteUser) {
           remoteList = [];
           cloudLoading = false;
           renderCloudProjects();
           return;
         }
-        const projects = await cloud.listProjects();
+        const projects = await cloud.listProjects({ force: true });
         if (requestId !== cloudRefreshSequence || !cloudBox?.isConnected) return;
         // Si un autre compte a été choisi pendant la requête, ne pas afficher
         // les résultats de l'ancien compte dans la fenêtre courante.
@@ -603,6 +743,8 @@
         remoteList = projects;
         cloudLoading = false;
         renderCloudProjects();
+        // La liste cloud reste immédiate ; les copies locales se mettent à jour en arrière-plan.
+        void syncCloudCopiesToLocal(projects, remoteUser.uid);
       } catch (err) {
         if (requestId !== cloudRefreshSequence || !cloudBox?.isConnected) return;
         cloudLoading = false;
@@ -613,9 +755,10 @@
 
     const dialogPromise = modal('Mes projets', (b) => {
       b.style.maxWidth = '760px';
-      b.innerHTML = '<div class="h2">Projets enregistrés sur ton compte Google</div><div id="cloud-project-list" class="cloud-project-list"><div class="muted">Ouverture de la liste…</div></div><div class="h2" style="margin-top:12px">Copies enregistrées dans ce navigateur</div><div id="local-project-list"></div>';
+      b.innerHTML = '<div class="h2">Projets enregistrés sur ton compte Google</div><div id="cloud-account-label" class="muted">Vérification du compte…</div><div id="cloud-project-list" class="cloud-project-list"><div class="muted">Ouverture de la liste…</div></div><div class="h2" style="margin-top:12px">Copies enregistrées dans ce navigateur</div><div id="local-project-list"></div>';
       cloudBox = b.querySelector('#cloud-project-list');
       localBox = b.querySelector('#local-project-list');
+      accountLabel = b.querySelector('#cloud-account-label');
       renderLocalProjects();
 
       b.addEventListener('click', async (e) => {
@@ -638,10 +781,15 @@
             cloudOpen.textContent = 'Ouverture…';
             const p = await cloud.loadProject(id);
             if (!p || !p.data || !p.data.nodes) throw new Error('Ce projet cloud est introuvable ou incomplet.');
+            const activeUser = cloud.getCurrentUserAsync
+              ? await cloud.getCurrentUserAsync()
+              : cloud.getCurrentUser();
+            if (!activeUser) throw new Error('La session Google a changé. Reconnecte-toi puis réessaie.');
+            const localId = upsertCloudProjectLocally(p, activeUser.uid, remoteList.find((item) => item.id === id), true);
             restore(p.data);
             S.cloudProjectId = id;
-            S.cloudOwnerUid = (cloud.getCurrentUserAsync ? await cloud.getCurrentUserAsync() : cloud.getCurrentUser())?.uid || null;
-            S.projectId = null;
+            S.cloudOwnerUid = activeUser.uid;
+            S.projectId = localId;
             S.history = [];
             saveHistory();
             overlay.hidden = true;
@@ -651,7 +799,11 @@
             const id = cloudDelete.getAttribute('data-cloud-delete');
             const p = remoteList.find(x => x.id === id);
             const confirmed = await ask('Supprimer du compte Google', `Supprimer « ${p ? p.name : 'ce projet'} » de ton compte ?`);
-            if (confirmed) await cloud.deleteProject(id);
+            if (confirmed) {
+              await cloud.deleteProject(id);
+              localList = localList.filter((item) => !(item.cloudProjectId === id && item.cloudOwnerUid === remoteUser?.uid));
+              LS.set('projects', localList);
+            }
             // ask() remplace la boîte de dialogue courante : on rouvre la liste, même en cas d'annulation.
             void openProjects();
             return;
@@ -685,7 +837,7 @@
         }
       });
       return {};
-    });
+    }, [], { width: '760px', className: 'projectsdlg', closeX: true });
 
     // La fenêtre suit aussi les changements de compte effectués depuis le bouton rond.
     // Cela évite de garder un ancien remoteUser (déconnecté) alors que le badge est connecté.
@@ -929,7 +1081,21 @@
     });
     setMobileView('canvas');
   }
-  window.addEventListener('uno-auth-state-changed', (e) => { const uid = e.detail && e.detail.user ? e.detail.user.uid : null; if (uid !== S.cloudOwnerUid) { S.cloudOwnerUid = uid; S.cloudProjectId = null; } });
+  window.addEventListener('uno-auth-state-changed', (e) => {
+    const detail = e.detail || {};
+    // Ignorer les événements précoces et les états déconnectés : Firebase peut encore
+    // restaurer la session, et une copie locale doit conserver son lien cloud.
+    if (!detail.ready || !detail.user || !detail.user.uid) return;
+    const uid = detail.user.uid;
+    if (S.cloudOwnerUid && uid !== S.cloudOwnerUid) {
+      // Changement réel de compte : le projet courant ne doit pas écraser
+      // le document cloud appartenant à l'ancien utilisateur.
+      S.cloudProjectId = null;
+      S.cloudOwnerUid = uid;
+    } else if (!S.cloudOwnerUid) {
+      S.cloudOwnerUid = uid;
+    }
+  });
   $('#project-name').addEventListener('input', () => { S.dirty = true; updateStatusRight(); autosaveSoon(); });
   // séparateurs
   function splitter(id, onMove) { const s = $(id); s.addEventListener('pointerdown', (e) => { s.setPointerCapture(e.pointerId); const mv = (ev) => onMove(ev); s.addEventListener('pointermove', mv); s.addEventListener('pointerup', () => s.removeEventListener('pointermove', mv), { once: true }); }); }
