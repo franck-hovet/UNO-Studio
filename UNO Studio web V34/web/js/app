@@ -192,31 +192,56 @@
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     saveLocal(); recordProgramHistory('Enregistrement'); status('Projet enregistré (fichier téléchargé et copie locale).');
   }
+  let savingToAccount = false;
   async function saveToAccount() {
-    if (!commitPendingCodeEdit()) return;
-    const cloud = window.UnoCloud;
-    if (cloud) await cloud.ready;
-    const user = cloud && cloud.getCurrentUser();
-    // Sans session Google, conserver exactement l'ancien comportement : fichier + copie locale.
-    if (!user) {
-      saveToFile();
-      status('Copie locale et fichier enregistrés. Connecte-toi avec Google pour sauvegarder dans ton compte.');
-      return;
-    }
+    if (savingToAccount || !commitPendingCodeEdit()) return;
+    savingToAccount = true;
+    const saveButton = $('#topbar [data-act="save"]');
+    const saveLabel = saveButton ? saveButton.querySelector('span') : null;
+    const oldLabel = saveLabel ? saveLabel.textContent : '';
+    if (saveButton) saveButton.disabled = true;
+    if (saveLabel) saveLabel.textContent = 'Enregistrement…';
     try {
-      if (S.cloudOwnerUid !== user.uid) { S.cloudProjectId = null; S.cloudOwnerUid = user.uid; }
+      // Une copie locale est conservée à chaque tentative, même si le réseau est indisponible.
+      saveLocal();
+      const cloud = window.UnoCloud;
+      if (!cloud) {
+        status('Copie locale enregistrée. Le service Google est indisponible pour le moment.');
+        return;
+      }
+      status('Vérification du compte Google…');
+      await cloud.ready;
+      const user = cloud.getCurrentUser();
+      if (!user) {
+        status('Copie locale enregistrée. Connecte-toi avec le rond du compte pour sauvegarder dans le cloud.');
+        return;
+      }
+      if (S.cloudOwnerUid !== user.uid) {
+        S.cloudProjectId = null;
+        S.cloudOwnerUid = user.uid;
+      }
+      status('Enregistrement du projet sur ton compte Google…');
       const data = serialize();
-      const saved = await cloud.saveProject(S.cloudProjectId, $('#project-name').value || 'Mon projet', data);
+      const saved = await cloud.saveProject(
+        S.cloudProjectId,
+        $('#project-name').value || 'Mon projet',
+        data
+      );
       S.cloudProjectId = saved.id;
       S.cloudOwnerUid = user.uid;
-      saveLocal(); // copie de secours dans le navigateur
       recordProgramHistory('Enregistrement sur le compte Google');
+      S.dirty = false;
       status('Projet enregistré sur ton compte Google.');
     } catch (err) {
       console.error('UNO Studio : sauvegarde cloud impossible', err);
       saveLocal();
+      const cloud = window.UnoCloud;
       const msg = cloud && cloud.describeError ? cloud.describeError(err) : (err.message || 'Erreur inconnue');
       await info('Enregistrement dans le compte Google', msg + '\n\nUne copie locale a été conservée dans ce navigateur.');
+    } finally {
+      savingToAccount = false;
+      if (saveButton) saveButton.disabled = false;
+      if (saveLabel) saveLabel.textContent = oldLabel || 'Enregistrer';
     }
   }
   function openFile() { $('#file-input').value = ''; $('#file-input').click(); }
@@ -229,7 +254,11 @@
   function saveLocal() {
     const list = LS.get('projects', []); const d = serialize(); const name = $('#project-name').value || 'Mon projet';
     let p = list.find((x) => x.id === S.projectId); if (!p) { p = { id: 'p' + Date.now() }; list.unshift(p); S.projectId = p.id; }
-    Object.assign(p, { name, date: new Date().toISOString(), data: d, nodes: d.nodes.length }); if (!LS.set('projects', list)) status('Espace de stockage du navigateur plein.'); S.dirty = false;
+    Object.assign(p, { name, date: new Date().toISOString(), data: d, nodes: d.nodes.length });
+    const saved = LS.set('projects', list);
+    if (!saved) status('Espace de stockage du navigateur plein.');
+    else S.dirty = false;
+    return saved;
   }
   let autosaveTimer = null;
   function autosaveSoon() {
@@ -429,68 +458,145 @@
   async function openProjects() {
     const localList = LS.get('projects', []);
     const cloud = window.UnoCloud;
-    let user = null, remoteList = [];
-    if (cloud) {
+    let remoteList = [];
+    let remoteUser = null;
+    let cloudBox = null;
+    let localBox = null;
+    let cloudLoading = false;
+
+    function renderLocalProjects() {
+      if (!localBox) return;
+      if (!localList.length) {
+        localBox.innerHTML = '<div class="muted">Aucune copie locale enregistrée.</div>';
+        return;
+      }
+      localBox.innerHTML = localList.map((p, i) => `<div class="row" style="display:flex;gap:8px;align-items:center;border:1px solid var(--field-line);border-radius:6px;padding:8px"><div style="flex:1;min-width:0"><b>${esc(p.name)}</b><br><span class="muted">${esc(new Date(p.date).toLocaleString('fr-FR'))} • ${p.nodes || 0} bloc(s) • Local</span></div><button data-local-open="${i}" class="primary">Ouvrir</button><button data-local-delete="${i}" class="danger">Supprimer</button></div>`).join('');
+    }
+
+    function renderCloudProjects(message) {
+      if (!cloudBox || !cloudBox.isConnected) return;
+      if (message) {
+        cloudBox.innerHTML = `<div class="muted">${esc(message)}</div>`;
+        return;
+      }
+      if (!remoteUser) {
+        cloudBox.innerHTML = '<div class="note">Connecte-toi avec le bouton rond de ton compte Google pour retrouver tes projets sur tes autres appareils.</div><button type="button" class="primary" data-cloud-login>Se connecter avec Google</button>';
+        return;
+      }
+      if (cloudLoading) {
+        cloudBox.innerHTML = '<div class="muted">Chargement de la liste de tes projets…</div>';
+        return;
+      }
+      if (!remoteList.length) {
+        cloudBox.innerHTML = '<div class="muted">Aucun projet enregistré dans ton compte. Utilise « Enregistrer » pour créer ton premier projet cloud.</div>';
+        return;
+      }
+      cloudBox.innerHTML = remoteList.map((p) => `<div class="row" style="display:flex;gap:8px;align-items:center;border:1px solid var(--field-line);border-radius:6px;padding:8px"><div style="flex:1;min-width:0"><b>${esc(p.name)}</b><br><span class="muted">${esc(p.date || 'Date inconnue')} • ${p.nodes || 0} bloc(s) • Cloud</span></div><button data-cloud-open="${esc(p.id)}" class="primary">Ouvrir</button><button data-cloud-delete="${esc(p.id)}" class="danger">Supprimer</button></div>`).join('');
+    }
+
+    async function refreshCloudProjects() {
+      if (!cloud) {
+        renderCloudProjects('Service Google indisponible. Recharge la page et réessaie.');
+        return;
+      }
+      cloudLoading = true;
+      renderCloudProjects();
       try {
         await cloud.ready;
-        user = cloud.getCurrentUser();
-        if (user) remoteList = await cloud.listProjects();
+        remoteUser = cloud.getCurrentUser();
+        if (!remoteUser) {
+          remoteList = [];
+          cloudLoading = false;
+          renderCloudProjects();
+          return;
+        }
+        remoteList = await cloud.listProjects();
+        cloudLoading = false;
+        renderCloudProjects();
       } catch (err) {
-        console.warn('UNO Studio : impossible de charger les projets cloud.', err);
+        cloudLoading = false;
+        const msg = cloud.describeError ? cloud.describeError(err) : (err.message || 'Erreur inconnue');
+        renderCloudProjects('Impossible de charger les projets : ' + msg);
       }
     }
-    await modal('Mes projets', (b) => {
+
+    const dialogPromise = modal('Mes projets', (b) => {
       b.style.maxWidth = '760px';
-      let html = '';
-      if (user) {
-        html += '<div class="h2">Projets enregistrés sur ton compte Google</div>';
-        if (remoteList.length) {
-          html += remoteList.map((p, i) => `<div class="row" style="display:flex;gap:8px;align-items:center;border:1px solid var(--field-line);border-radius:6px;padding:8px"><div style="flex:1;min-width:0"><b>${esc(p.name)}</b><br><span class="muted">${esc(p.date || 'Date inconnue')} • ${p.nodes || 0} bloc(s) • Cloud</span></div><button data-cloud-open="${esc(p.id)}" class="primary">Ouvrir</button><button data-cloud-delete="${esc(p.id)}" class="danger">Supprimer</button></div>`).join('');
-        } else {
-          html += '<div class="muted">Aucun projet dans ton compte pour le moment. Utilise « Enregistrer » pour créer ton premier projet cloud.</div>';
-        }
-      } else {
-        html += '<div class="note">Connecte-toi avec le bouton rond en bas à droite pour enregistrer et retrouver tes projets sur ton compte Google, depuis tes autres appareils.</div>';
-      }
-      html += '<div class="h2" style="margin-top:12px">Copies enregistrées dans ce navigateur</div>';
-      if (localList.length) {
-        html += localList.map((p, i) => `<div class="row" style="display:flex;gap:8px;align-items:center;border:1px solid var(--field-line);border-radius:6px;padding:8px"><div style="flex:1;min-width:0"><b>${esc(p.name)}</b><br><span class="muted">${esc(new Date(p.date).toLocaleString('fr-FR'))} • ${p.nodes} bloc(s) • Local</span></div><button data-local-open="${i}" class="primary">Ouvrir</button><button data-local-delete="${i}" class="danger">Supprimer</button></div>`).join('');
-      } else {
-        html += '<div class="muted">Aucune copie locale enregistrée.</div>';
-      }
-      b.innerHTML = html;
+      b.innerHTML = '<div class="h2">Projets enregistrés sur ton compte Google</div><div id="cloud-project-list" class="cloud-project-list"><div class="muted">Ouverture de la liste…</div></div><div class="h2" style="margin-top:12px">Copies enregistrées dans ce navigateur</div><div id="local-project-list"></div>';
+      cloudBox = b.querySelector('#cloud-project-list');
+      localBox = b.querySelector('#local-project-list');
+      renderLocalProjects();
+
       b.addEventListener('click', async (e) => {
         const cloudOpen = e.target.closest('[data-cloud-open]');
         const cloudDelete = e.target.closest('[data-cloud-delete]');
+        const cloudLogin = e.target.closest('[data-cloud-login]');
         const localOpen = e.target.closest('[data-local-open]');
         const localDelete = e.target.closest('[data-local-delete]');
         try {
-          if (cloudOpen) {
+          if (cloudLogin) {
+            // Appel direct depuis le toucher/clic utilisateur pour ne pas bloquer le popup mobile.
+            const pending = cloud.signIn();
+            cloudLogin.disabled = true;
+            cloudLogin.textContent = 'Ouverture de Google…';
+            await pending;
+            await refreshCloudProjects();
+          } else if (cloudOpen) {
             const id = cloudOpen.getAttribute('data-cloud-open');
+            cloudOpen.disabled = true;
+            cloudOpen.textContent = 'Ouverture…';
             const p = await cloud.loadProject(id);
             if (!p || !p.data || !p.data.nodes) throw new Error('Ce projet cloud est introuvable ou incomplet.');
-            restore(p.data); S.cloudProjectId = id; S.cloudOwnerUid = cloud.getCurrentUser()?.uid || null; S.projectId = null;
-            S.history = []; saveHistory(); overlay.hidden = true; overlay.innerHTML = ''; status('Projet cloud ouvert : ' + p.name);
+            restore(p.data);
+            S.cloudProjectId = id;
+            S.cloudOwnerUid = cloud.getCurrentUser()?.uid || null;
+            S.projectId = null;
+            S.history = [];
+            saveHistory();
+            overlay.hidden = true;
+            overlay.innerHTML = '';
+            status('Projet cloud ouvert : ' + p.name);
           } else if (cloudDelete) {
             const id = cloudDelete.getAttribute('data-cloud-delete');
             const p = remoteList.find(x => x.id === id);
-            if (await ask('Supprimer du compte Google', `Supprimer « ${p ? p.name : 'ce projet'} » de ton compte ?`)) {
-              await cloud.deleteProject(id); openProjects();
-            }
+            const confirmed = await ask('Supprimer du compte Google', `Supprimer « ${p ? p.name : 'ce projet'} » de ton compte ?`);
+            if (confirmed) await cloud.deleteProject(id);
+            // ask() remplace la boîte de dialogue courante : on rouvre la liste, même en cas d'annulation.
+            void openProjects();
+            return;
           } else if (localOpen) {
             const p = localList[Number(localOpen.getAttribute('data-local-open'))];
-            if (p) { restore(p.data); S.projectId = p.id; S.cloudProjectId = null; S.cloudOwnerUid = null; S.history = []; saveHistory(); overlay.hidden = true; overlay.innerHTML = ''; status('Projet local ouvert : ' + p.name); }
+            if (p) {
+              restore(p.data); S.projectId = p.id; S.cloudProjectId = null; S.cloudOwnerUid = null;
+              S.history = []; saveHistory(); overlay.hidden = true; overlay.innerHTML = '';
+              status('Projet local ouvert : ' + p.name);
+            }
           } else if (localDelete) {
             const i = Number(localDelete.getAttribute('data-local-delete'));
-            if (localList[i] && await ask('Supprimer', `Supprimer « ${localList[i].name} » de ce navigateur ?`)) { localList.splice(i, 1); LS.set('projects', localList); openProjects(); }
+            if (localList[i]) {
+              const confirmed = await ask('Supprimer', `Supprimer « ${localList[i].name} » de ce navigateur ?`);
+              if (confirmed) {
+                localList.splice(i, 1);
+                LS.set('projects', localList);
+              }
+              // ask() remplace la boîte de dialogue courante : on rouvre la liste après la réponse.
+              void openProjects();
+              return;
+            }
           }
         } catch (err) {
           const msg = cloud && cloud.describeError ? cloud.describeError(err) : (err.message || 'Erreur inconnue');
           info('Gestion des projets', msg);
+          if (cloudOpen) { cloudOpen.disabled = false; cloudOpen.textContent = 'Ouvrir'; }
+          if (cloudLogin) { cloudLogin.disabled = false; cloudLogin.textContent = 'Se connecter avec Google'; }
         }
       });
       return {};
     });
+
+    // La fenêtre s'affiche tout de suite ; la requête Firestore démarre ensuite.
+    void refreshCloudProjects();
+    return dialogPromise;
   }
   async function openHistory() {
     const h = S.programHistory;
