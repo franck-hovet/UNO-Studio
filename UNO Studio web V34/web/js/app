@@ -9,7 +9,7 @@
   };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const S = { prefs: Object.assign({}, window.UnoSettings.DEFAULTS, LS.get('prefs', {})),
-    custom: LS.get('custom', []), integrated: LS.get('integrated', {}), history: [], future: [], restoring: false, dirty: false, selected: null, projectId: null,
+    custom: LS.get('custom', []), integrated: LS.get('integrated', {}), history: [], future: [], restoring: false, dirty: false, selected: null, projectId: null, cloudProjectId: null, cloudOwnerUid: null,
     manualCode: null, manualCodeGraphSignature: null, codeEditorOpen: false, programHistory: LS.get('programHistory', []) };
 
   // ---------- boîtes de dialogue ----------
@@ -183,7 +183,7 @@
     editor.connect(a, b); editor.connect(b, c, 'oui'); editor.connect(b, d, 'non'); editor.connect(c, e); editor.connect(d, f);
     S.restoring = false; refreshAll(); setTimeout(() => editor.fitAll(), 50);
   }
-  function newProject() { S.manualCode = null; S.manualCodeGraphSignature = null; S.codeEditorOpen = false; demo(); $('#project-name').value = 'Mon projet'; S.history = []; saveHistory(); S.projectId = null; S.dirty = false; showProperties(null); }
+  function newProject() { S.manualCode = null; S.manualCodeGraphSignature = null; S.codeEditorOpen = false; demo(); $('#project-name').value = 'Mon projet'; S.history = []; saveHistory(); S.projectId = null; S.cloudProjectId = null; S.cloudOwnerUid = window.UnoCloud?.getCurrentUser()?.uid || null; S.dirty = false; showProperties(null); }
   // fichiers .unostudio (JSON) — même format que V33
   function saveToFile() {
     if (!commitPendingCodeEdit()) return;
@@ -192,10 +192,37 @@
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     saveLocal(); recordProgramHistory('Enregistrement'); status('Projet enregistré (fichier téléchargé et copie locale).');
   }
+  async function saveToAccount() {
+    if (!commitPendingCodeEdit()) return;
+    const cloud = window.UnoCloud;
+    if (cloud) await cloud.ready;
+    const user = cloud && cloud.getCurrentUser();
+    // Sans session Google, conserver exactement l'ancien comportement : fichier + copie locale.
+    if (!user) {
+      saveToFile();
+      status('Copie locale et fichier enregistrés. Connecte-toi avec Google pour sauvegarder dans ton compte.');
+      return;
+    }
+    try {
+      if (S.cloudOwnerUid !== user.uid) { S.cloudProjectId = null; S.cloudOwnerUid = user.uid; }
+      const data = serialize();
+      const saved = await cloud.saveProject(S.cloudProjectId, $('#project-name').value || 'Mon projet', data);
+      S.cloudProjectId = saved.id;
+      S.cloudOwnerUid = user.uid;
+      saveLocal(); // copie de secours dans le navigateur
+      recordProgramHistory('Enregistrement sur le compte Google');
+      status('Projet enregistré sur ton compte Google.');
+    } catch (err) {
+      console.error('UNO Studio : sauvegarde cloud impossible', err);
+      saveLocal();
+      const msg = cloud && cloud.describeError ? cloud.describeError(err) : (err.message || 'Erreur inconnue');
+      await info('Enregistrement dans le compte Google', msg + '\n\nUne copie locale a été conservée dans ce navigateur.');
+    }
+  }
   function openFile() { $('#file-input').value = ''; $('#file-input').click(); }
   $('#file-input').addEventListener('change', (e) => {
     const f = e.target.files[0]; if (!f) return; const r = new FileReader();
-    r.onload = () => { try { const d = JSON.parse(r.result); if (!d.nodes) throw new Error('fichier non reconnu'); restore(d); S.history = []; saveHistory(); S.projectId = null; status('Projet ouvert : ' + f.name); } catch (err) { info('Ouvrir un projet', 'Impossible de lire ce fichier : ' + err.message); } };
+    r.onload = () => { try { const d = JSON.parse(r.result); if (!d.nodes) throw new Error('fichier non reconnu'); restore(d); S.history = []; saveHistory(); S.projectId = null; S.cloudProjectId = null; S.cloudOwnerUid = null; status('Projet ouvert : ' + f.name); } catch (err) { info('Ouvrir un projet', 'Impossible de lire ce fichier : ' + err.message); } };
     r.readAsText(f);
   });
   // projets locaux (navigateur)
@@ -400,15 +427,67 @@
 
   // ---------- fenêtres : projets, historique, aide, paramètres ----------
   async function openProjects() {
-    const list = LS.get('projects', []);
-    const r = await modal('Projets enregistrés dans ce navigateur', (b) => {
-      b.style.maxWidth = '720px';
-      if (!list.length) { b.innerHTML = '<div class="muted">Aucun projet enregistré. Utilisez « Enregistrer » (Ctrl+S) : une copie est gardée ici et un fichier .unostudio est téléchargé.</div>'; return {}; }
-      b.innerHTML = list.map((p, i) => `<div class="row" style="display:flex;gap:8px;align-items:center;border:1px solid var(--field-line);border-radius:6px;padding:8px"><div style="flex:1"><b>${esc(p.name)}</b><br><span class="muted">${esc(new Date(p.date).toLocaleString('fr-FR'))} • ${p.nodes} bloc(s)</span></div><button data-o="${i}" class="primary">Ouvrir</button><button data-d="${i}" class="danger">Supprimer</button></div>`).join('');
+    const localList = LS.get('projects', []);
+    const cloud = window.UnoCloud;
+    let user = null, remoteList = [];
+    if (cloud) {
+      try {
+        await cloud.ready;
+        user = cloud.getCurrentUser();
+        if (user) remoteList = await cloud.listProjects();
+      } catch (err) {
+        console.warn('UNO Studio : impossible de charger les projets cloud.', err);
+      }
+    }
+    await modal('Mes projets', (b) => {
+      b.style.maxWidth = '760px';
+      let html = '';
+      if (user) {
+        html += '<div class="h2">Projets enregistrés sur ton compte Google</div>';
+        if (remoteList.length) {
+          html += remoteList.map((p, i) => `<div class="row" style="display:flex;gap:8px;align-items:center;border:1px solid var(--field-line);border-radius:6px;padding:8px"><div style="flex:1;min-width:0"><b>${esc(p.name)}</b><br><span class="muted">${esc(p.date || 'Date inconnue')} • ${p.nodes || 0} bloc(s) • Cloud</span></div><button data-cloud-open="${esc(p.id)}" class="primary">Ouvrir</button><button data-cloud-delete="${esc(p.id)}" class="danger">Supprimer</button></div>`).join('');
+        } else {
+          html += '<div class="muted">Aucun projet dans ton compte pour le moment. Utilise « Enregistrer » pour créer ton premier projet cloud.</div>';
+        }
+      } else {
+        html += '<div class="note">Connecte-toi avec le bouton rond en bas à droite pour enregistrer et retrouver tes projets sur ton compte Google, depuis tes autres appareils.</div>';
+      }
+      html += '<div class="h2" style="margin-top:12px">Copies enregistrées dans ce navigateur</div>';
+      if (localList.length) {
+        html += localList.map((p, i) => `<div class="row" style="display:flex;gap:8px;align-items:center;border:1px solid var(--field-line);border-radius:6px;padding:8px"><div style="flex:1;min-width:0"><b>${esc(p.name)}</b><br><span class="muted">${esc(new Date(p.date).toLocaleString('fr-FR'))} • ${p.nodes} bloc(s) • Local</span></div><button data-local-open="${i}" class="primary">Ouvrir</button><button data-local-delete="${i}" class="danger">Supprimer</button></div>`).join('');
+      } else {
+        html += '<div class="muted">Aucune copie locale enregistrée.</div>';
+      }
+      b.innerHTML = html;
       b.addEventListener('click', async (e) => {
-        const o = e.target.getAttribute('data-o'), d = e.target.getAttribute('data-d');
-        if (o !== null) { const p = list[o]; restore(p.data); S.projectId = p.id; S.history = []; saveHistory(); overlay.hidden = true; overlay.innerHTML = ''; status('Projet ouvert : ' + p.name); }
-        if (d !== null) { if (await ask('Supprimer', `Supprimer « ${list[d].name} » ?`)) { list.splice(d, 1); LS.set('projects', list); openProjects(); } }
+        const cloudOpen = e.target.closest('[data-cloud-open]');
+        const cloudDelete = e.target.closest('[data-cloud-delete]');
+        const localOpen = e.target.closest('[data-local-open]');
+        const localDelete = e.target.closest('[data-local-delete]');
+        try {
+          if (cloudOpen) {
+            const id = cloudOpen.getAttribute('data-cloud-open');
+            const p = await cloud.loadProject(id);
+            if (!p || !p.data || !p.data.nodes) throw new Error('Ce projet cloud est introuvable ou incomplet.');
+            restore(p.data); S.cloudProjectId = id; S.cloudOwnerUid = cloud.getCurrentUser()?.uid || null; S.projectId = null;
+            S.history = []; saveHistory(); overlay.hidden = true; overlay.innerHTML = ''; status('Projet cloud ouvert : ' + p.name);
+          } else if (cloudDelete) {
+            const id = cloudDelete.getAttribute('data-cloud-delete');
+            const p = remoteList.find(x => x.id === id);
+            if (await ask('Supprimer du compte Google', `Supprimer « ${p ? p.name : 'ce projet'} » de ton compte ?`)) {
+              await cloud.deleteProject(id); openProjects();
+            }
+          } else if (localOpen) {
+            const p = localList[Number(localOpen.getAttribute('data-local-open'))];
+            if (p) { restore(p.data); S.projectId = p.id; S.cloudProjectId = null; S.cloudOwnerUid = null; S.history = []; saveHistory(); overlay.hidden = true; overlay.innerHTML = ''; status('Projet local ouvert : ' + p.name); }
+          } else if (localDelete) {
+            const i = Number(localDelete.getAttribute('data-local-delete'));
+            if (localList[i] && await ask('Supprimer', `Supprimer « ${localList[i].name} » de ce navigateur ?`)) { localList.splice(i, 1); LS.set('projects', localList); openProjects(); }
+          }
+        } catch (err) {
+          const msg = cloud && cloud.describeError ? cloud.describeError(err) : (err.message || 'Erreur inconnue');
+          info('Gestion des projets', msg);
+        }
       });
       return {};
     });
@@ -425,7 +504,7 @@
   function openHelp() {
     info('Aide — ' + APP, `Créer un programme\n• Double-cliquez (ou glissez) un bloc de la bibliothèque vers l’organigramme.\n• Reliez les blocs : cliquez sur un bloc puis sur le suivant, ou cliquez sur un rond de sortie puis sur le bloc cible. Le bloc SI / SINON utilise OUI puis NON.\n• Mode « Sélection » : cadre de sélection. Mode « Déplacer » : glissez les blocs.\n• RÉPÉTER : bouton « ✎ Choisir », cliquez les blocs à répéter, puis « ✓ Terminer ».\n• Clic droit sur un bloc ou une liaison pour le menu contextuel.\n• Ctrl + molette : zoom. Alt + glisser ou bouton du milieu : déplacer la vue.\n\nLe code Arduino est généré en continu dans le panneau du bas.\nCompiler, téléverser, ports USB, bibliothèques Arduino et IA nécessitent des connecteurs extérieurs (dossier connecteurs-exterieurs/).`);
   }
-  const SC = () => [['new', 'Nouveau projet', 'Ctrl+N', newProject], ['open', 'Ouvrir un projet', 'Ctrl+O', openFile], ['save', 'Enregistrer', 'Ctrl+S', saveToFile], ['saveas', 'Enregistrer sous…', 'Ctrl+Shift+S', saveToFile],
+  const SC = () => [['new', 'Nouveau projet', 'Ctrl+N', newProject], ['open', 'Ouvrir un projet', 'Ctrl+O', openFile], ['save', 'Enregistrer sur le compte Google', 'Ctrl+S', saveToAccount], ['saveas', 'Télécharger une copie…', 'Ctrl+Shift+S', saveToFile],
     ['undo', 'Annuler', 'Ctrl+Z', undo], ['redo', 'Rétablir', 'Ctrl+Y', redo], ['redo2', 'Rétablir (touche alternative)', 'Ctrl+Shift+Z', redo], ['compile', 'Compiler / vérifier le programme', 'F5', compile], ['upload', 'Téléverser sur la carte', 'Ctrl+U', upload],
     ['panel', 'Afficher / masquer le panneau de droite', 'Ctrl+B', toggleRight], ['guide', 'Ouvrir l’aide', 'F1', openHelp], ['find', 'Rechercher un bloc', 'Ctrl+F', () => { $('#lib-search').focus(); $('#lib-search').select(); }],
     ['fit', 'Adapter la vue au logigramme', 'Ctrl+0', () => editor.fitAll()], ['selall', 'Sélectionner tous les blocs', 'Ctrl+Shift+A', selectAll], ['dup', 'Dupliquer la sélection', 'Ctrl+D', duplicateSelected], ['align', 'Aligner les blocs sélectionnés', 'Ctrl+L', align],
@@ -505,7 +584,7 @@
   function toggleFullscreen() { const on = !document.fullscreenElement; (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => status('Plein écran refusé par le navigateur.')); status(on ? 'Plein écran activé — F11 ou le bouton en bas à droite pour quitter.' : 'Plein écran désactivé.'); }
   document.addEventListener('fullscreenchange', () => { $('#btn-fullscreen').innerHTML = fsIcon(!!document.fullscreenElement); $('#btn-fullscreen').title = document.fullscreenElement ? 'Quitter le plein écran (F11)' : 'Plein écran (F11)'; });
   // ---------- liaison avec l'interface ----------
-  const act = { new: newProject, open: openFile, save: saveToFile, undo, redo, libraries: () => needs('libraries'), history: openHistory, projects: openProjects, help: openHelp };
+  const act = { new: newProject, open: openFile, save: saveToAccount, undo, redo, libraries: () => needs('libraries'), history: openHistory, projects: openProjects, help: openHelp };
   document.querySelectorAll('#topbar .nav').forEach((b) => {
     const label = b.querySelector('span');
     if (label) {
@@ -614,6 +693,7 @@
     });
     setMobileView('canvas');
   }
+  window.addEventListener('uno-auth-state-changed', (e) => { const uid = e.detail && e.detail.user ? e.detail.user.uid : null; if (uid !== S.cloudOwnerUid) { S.cloudOwnerUid = uid; S.cloudProjectId = null; } });
   $('#project-name').addEventListener('input', () => { S.dirty = true; updateStatusRight(); autosaveSoon(); });
   // séparateurs
   function splitter(id, onMove) { const s = $(id); s.addEventListener('pointerdown', (e) => { s.setPointerCapture(e.pointerId); const mv = (ev) => onMove(ev); s.addEventListener('pointermove', mv); s.addEventListener('pointerup', () => s.removeEventListener('pointermove', mv), { once: true }); }); }
