@@ -1,0 +1,39 @@
+{
+  "python_source": "V37_main.py",
+  "version": 37,
+  "python_block_count": 65,
+  "web_block_count": 65,
+  "not_yet_converted": [],
+  "partially_converted": [
+    {
+      "title": "Simulateur C++ / exécution virtuelle des cartes",
+      "status": "Non converti : le schéma et ses diagnostics sont disponibles, mais pas le moteur de simulation Python."
+    },
+    {
+      "title": "Téléversement USB, moniteur série et Arduino CLI",
+      "status": "Connecteur matériel local nécessaire dans le navigateur."
+    },
+    {
+      "title": "Modification avancée des blocs intégrés et outils développeur",
+      "status": "Interface Web dédiée encore à réaliser."
+    },
+    {
+      "title": "Application des propositions IA au logigramme",
+      "status": "Portage partiel disponible : l’IA peut proposer et, après confirmation de l’utilisateur, appliquer des opérations de base (modifier les paramètres, ajouter, supprimer, déplacer et relier des blocs). Les opérations avancées et l’injection de code libre restent à compléter."
+    },
+    {
+      "title": "Simulation interactive du schéma",
+      "status": "Le schéma, l'affectation des broches et les diagnostics sont disponibles ; le moteur de simulation C++/virtuel de la version Python n'est pas porté."
+    }
+  ],
+  "web_features": [
+    {
+      "title": "Assistant IA Web",
+      "status": "Profils OpenAI, Gemini, Claude et Mistral ; clés API et historique locaux ; contexte projet/bloc/code ; analyse du schéma ; propositions de modifications de blocs avec aperçu et confirmation."
+    },
+    {
+      "title": "Générateur de schéma Web",
+      "status": "Schéma SVG Arduino UNO ; composants V37 reconnus ; affectation de broches ; diagnostics de conflits ; export SVG ; analyse du câblage avec l’assistant IA."
+    }
+  ]
+}
