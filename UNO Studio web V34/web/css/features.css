@@ -100,3 +100,491 @@
  .uno-ai-head{gap:4px}
  .uno-ai-profile{max-width:95px;min-width:70px;font-size:9px}
 }
+
+
+/* ============================================================
+   UNO Studio Web — fenêtres rapprochées de l'interface Python V38
+   ============================================================ */
+
+/* Paramètres : dialogue large à deux colonnes comme SettingsDialog V38. */
+#overlay .dlg.v38-settings-dialog {
+  width: min(1080px, 96vw) !important;
+  height: min(760px, 92vh);
+  max-width: 96vw;
+  max-height: 92vh;
+  padding: 14px 16px 12px;
+  gap: 10px;
+  overflow: hidden;
+  background: var(--dlg);
+  color: var(--dlg-fg);
+}
+#overlay .v38-settings-modal-body {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+}
+.v38-settings-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  gap: 10px;
+}
+.v38-settings-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.v38-settings-heading-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border: 1px solid var(--field-line);
+  border-radius: 9px;
+  color: var(--dlg-fg);
+  background: var(--field);
+}
+.v38-settings-heading h2 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: .035em;
+  font-weight: 750;
+}
+.v38-settings-heading p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.v38-settings-mobile-close {
+  display: none;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  margin-left: auto;
+  border-radius: 8px;
+  font-size: 23px;
+  line-height: 1;
+}
+.v38-settings-search {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+  width: 100%;
+  min-height: 37px;
+  padding: 0 10px;
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  color: var(--muted);
+  background: var(--field);
+}
+.v38-settings-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 0 !important;
+  border: 0 !important;
+  outline: 0;
+  background: transparent !important;
+  color: var(--field-fg) !important;
+  font-size: 12px;
+}
+.v38-settings-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 12px;
+}
+.v38-settings-nav {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid var(--field-line);
+  border-radius: 9px;
+  background: var(--field);
+}
+.v38-settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--field-fg);
+  text-align: left;
+  font-size: 12px;
+}
+.v38-settings-nav-item svg { flex: 0 0 auto; opacity: .9; }
+.v38-settings-nav-item:hover { background: color-mix(in srgb, var(--accent) 10%, var(--field)); }
+.v38-settings-nav-item.active {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 20%, var(--field));
+  color: var(--field-fg);
+  font-weight: 700;
+}
+.v38-settings-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 8px 8px 3px;
+}
+.v38-settings-page-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 2px 0 12px;
+  border-bottom: 1px solid var(--field-line);
+}
+.v38-settings-page-title h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 750;
+}
+.v38-settings-page-title p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.v38-settings-nav-toggle { display: none; }
+.v38-settings-page-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-top: 5px;
+}
+.v38-settings-section {
+  padding: 13px 0 5px;
+}
+.v38-settings-section h4 {
+  margin: 0;
+  color: var(--dlg-fg);
+  font-size: 12px;
+  font-weight: 750;
+}
+.v38-settings-section p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.v38-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 49px;
+  padding: 7px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--field-line) 70%, transparent);
+}
+.v38-setting-row[hidden] { display: none !important; }
+.v38-setting-copy { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
+.v38-setting-copy>span { color: var(--dlg-fg); font-size: 12px; line-height: 1.35; }
+.v38-setting-copy small { color: var(--muted); font-size: 10px; line-height: 1.35; }
+.v38-setting-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; max-width: 55%; flex: 0 0 auto; }
+.v38-setting-controls>select {
+  width: auto;
+  min-width: 135px;
+  max-width: 220px;
+  padding: 7px 9px;
+  border: 1px solid var(--field-line);
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--field-fg);
+  font-size: 11px;
+}
+.v38-setting-controls>button,
+.v38-action,
+.v38-settings-button-row button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 31px;
+  padding: 6px 10px;
+  border: 1px solid var(--field-line);
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--field-fg);
+  font-size: 10.5px;
+}
+.v38-action:hover,
+.v38-settings-button-row button:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--field)); }
+.v38-info {
+  display: inline-grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 1px solid var(--field-line);
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+}
+.v38-info:hover { color: var(--accent); border-color: var(--accent); }
+.v38-switch { flex: 0 0 auto; }
+.v38-color-control { display: flex !important; flex-direction: row !important; align-items: center; gap: 6px !important; }
+.v38-color-control input[type=color] { width: 35px; height: 30px; padding: 2px; }
+.v38-color-control span { color: var(--muted); font: 10px Consolas, monospace; }
+.v38-settings-note,
+.v38-help-block,
+.v38-storage-summary,
+.v38-about-card {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--field) 72%, transparent);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.v38-settings-note.warning { border-color: #d9770666; background: #d9770610; }
+.v38-settings-button-row { display: flex; gap: 8px; padding: 10px 0; }
+.v38-storage-summary { display: flex; justify-content: space-between; gap: 12px; }
+.v38-storage-summary strong { color: var(--dlg-fg); }
+.v38-storage-table { width: 100%; overflow: auto; border: 1px solid var(--field-line); border-radius: 8px; }
+.v38-storage-head,.v38-storage-row { display: grid; grid-template-columns: 25px minmax(115px,1fr) minmax(130px,1.3fr) 65px; gap: 8px; align-items: center; padding: 8px 10px; font-size: 10px; }
+.v38-storage-head { background: var(--field); color: var(--muted); font-weight: 700; }
+.v38-storage-row { border-top: 1px solid var(--field-line); color: var(--dlg-fg); }
+.v38-storage-row span,.v38-storage-row small { color: var(--muted); }
+.v38-storage-row small { text-align: right; }
+.v38-help-block h4 { margin: 10px 0 4px; color: var(--dlg-fg); font-size: 12px; }
+.v38-help-block h4:first-child { margin-top: 0; }
+.v38-help-block p { margin: 0 0 8px; }
+.v38-about-card { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 280px; text-align: center; }
+.v38-about-logo { display: grid; place-items: center; width: 66px; height: 66px; border-radius: 18px; background: var(--accent); color: white; font-weight: 850; font-size: 23px; }
+.v38-about-card h3 { margin: 14px 0 2px; color: var(--dlg-fg); font-size: 20px; }
+.v38-about-card p { max-width: 420px; margin: 5px 0; }
+.v38-about-version { color: var(--accent); font-weight: 700; }
+.v38-no-search-result { padding: 14px; color: var(--muted); font-size: 11px; }
+#overlay .dlg.v38-settings-dialog>.btns { flex: 0 0 auto; align-items: center; justify-content: flex-end; padding-top: 9px; border-top: 1px solid var(--field-line); }
+#overlay .dlg.v38-settings-dialog>.btns button { min-height: 34px; }
+#overlay .dlg.v38-settings-dialog>.btns .left-btn { margin-right: auto; }
+
+/* Assistant IA : hiérarchie plus proche de l'AIPanel Python V38. */
+.uno-ai-panel { position: relative; gap: 7px; padding: 2px 2px 0; }
+.v38-ai-head {
+  min-height: 40px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 2px 0 8px;
+}
+.uno-ai-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  flex: 0 0 29px;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--field-line));
+  border-radius: 9px;
+  color: #fbbf24;
+  background: color-mix(in srgb, var(--accent) 13%, var(--field));
+  font-size: 18px;
+}
+.uno-ai-brand-title { flex: 1 1 auto; min-width: 70px; color: var(--fg); font-size: 12px; letter-spacing: .025em; }
+.uno-ai-head-actions { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.uno-ai-head-actions .sq { width: 30px; height: 30px; min-width: 30px; padding: 0; }
+.uno-ai-head-actions button { min-height: 30px; }
+.uno-ai-profile { width: 100px; min-width: 75px; max-width: 112px; padding: 5px 6px; font-size: 10px; }
+.uno-ai-options-button {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 5px 7px; border: 1px solid var(--field-line); border-radius: 7px;
+  background: var(--field); color: var(--field-fg); font-size: 10px;
+}
+.uno-ai-options-menu {
+  position: absolute;
+  z-index: 20;
+  top: 42px;
+  right: 3px;
+  width: min(290px, calc(100% - 8px));
+  max-height: min(65vh, 470px);
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--dlg);
+  color: var(--dlg-fg);
+  box-shadow: 0 18px 45px #0008;
+}
+.uno-ai-options-menu[hidden] { display: none !important; }
+.uno-ai-options-title { padding: 7px 3px 5px; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .09em; }
+.uno-ai-options-menu>button { display: flex; width: 100%; justify-content: flex-start; margin: 2px 0; padding: 7px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--dlg-fg); font-size: 11px; text-align: left; }
+.uno-ai-options-menu>button:hover { border-color: var(--field-line); background: var(--field); }
+.uno-ai-options-menu>label { display: flex; flex-direction: row !important; align-items: center; gap: 8px !important; padding: 5px 4px; color: var(--dlg-fg); font-size: 10.5px; }
+.uno-ai-options-menu input { width: 14px; height: 14px; accent-color: var(--accent); }
+.uno-ai-empty-mark { display: grid; place-items: center; width: 42px; height: 42px; margin: 0 auto 12px; border-radius: 13px; background: color-mix(in srgb, var(--accent) 16%, var(--field)); color: #fbbf24; font-size: 25px; }
+.uno-ai-compose { gap: 7px; }
+.uno-ai-compose textarea { min-height: 60px; max-height: 135px; }
+.uno-ai-compose button { min-height: 34px; }
+.uno-ai-footnote { padding: 1px 3px 3px; }
+
+/* Réglages IA : deux onglets comme la fenêtre Python V38. */
+.v38-ai-settings-dialog { width: min(880px, 96vw); height: min(820px, 94vh); max-height: 94vh; }
+.v38-ai-settings-dialog>header { padding: 14px 17px; }
+.v38-ai-settings-dialog>header h2 { font-size: 14px; letter-spacing: .03em; }
+.v38-ai-tabs { display: flex; flex: 0 0 auto; gap: 5px; padding: 0 14px; border-bottom: 1px solid var(--field-line); }
+.v38-ai-tabs button { padding: 10px 13px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: 11px; }
+.v38-ai-tabs button.active { border-bottom-color: var(--accent); color: var(--dlg-fg); font-weight: 750; }
+.v38-ai-settings-body { flex: 1 1 auto; gap: 13px; padding: 14px 17px; }
+.v38-ai-tab-panel { display: flex; flex-direction: column; gap: 12px; }
+.v38-ai-tab-panel[hidden] { display: none !important; }
+.v38-ai-profile-row { display: grid !important; grid-template-columns: 100px minmax(0,1fr); align-items: center; gap: 12px !important; color: var(--dlg-fg) !important; }
+.v38-ai-profile-row select { max-width: 100%; }
+.v38-ai-settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.v38-ai-settings-grid label { min-width: 0; }
+.v38-ai-inline,.v38-ai-key-field { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.v38-ai-inline input,.v38-ai-key-field input { min-width: 0; flex: 1 1 auto; }
+.v38-ai-inline button,.v38-ai-key-field button { flex: 0 0 36px; width: 36px; min-height: 34px; padding: 0; border: 1px solid var(--field-line); border-radius: 7px; background: var(--field); color: var(--field-fg); }
+.v38-ai-key-status { display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--field); font-size: 11px; }
+.v38-ai-key-status span { font-size: 15px; font-weight: 800; }
+.v38-ai-key-status [data-state=ok] { color: #22c55e; }
+.v38-ai-key-status [data-state=pending] { color: #f59e0b; }
+.v38-ai-key-status [data-state=empty] { color: var(--muted); }
+.v38-ai-context-fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; padding: 11px 13px 12px; border: 1px solid var(--field-line); border-radius: 8px; }
+.v38-ai-context-fieldset legend { padding: 0 5px; color: var(--dlg-fg); font-size: 11px; font-weight: 750; }
+.v38-ai-context-fieldset label { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px !important; color: var(--dlg-fg) !important; font-size: 11px !important; }
+.v38-ai-context-fieldset input { width: 15px; height: 15px; accent-color: var(--accent); }
+.v38-ai-test-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.v38-ai-test-row button { min-height: 33px; padding: 7px 11px; border: 1px solid var(--field-line); border-radius: 7px; background: var(--field); color: var(--field-fg); font-size: 11px; }
+.v38-ai-settings-dialog>footer { min-height: 52px; }
+.v38-ai-settings-dialog>footer [data-delete] { color: #ef4444; }
+.v38-ai-settings-dialog>footer .spacer { flex: 1 1 auto; }
+
+/* Schéma V38 : grande scène à gauche et panneau Simulation à droite. */
+.v38-schematic-dialog { width: min(1380px, 98vw); height: min(840px, 94vh); max-height: 94vh; padding: 0; gap: 0; }
+.v38-schematic-heading { display: flex; align-items: center; gap: 11px; min-height: 58px; padding: 10px 15px !important; }
+.v38-schematic-heading-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; border: 1px solid var(--field-line); border-radius: 9px; background: var(--field); color: var(--accent); }
+.v38-schematic-heading-copy { flex: 1 1 auto; min-width: 0; }
+.v38-schematic-heading-copy h2 { margin: 0; font-size: 14px; }
+.v38-schematic-heading-copy p { margin: 4px 0 0; color: var(--muted); font-size: 10.5px; }
+.v38-feature-close { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--field-line); border-radius: 8px; background: var(--field); color: var(--dlg-fg); font-size: 22px; line-height: 1; }
+.v38-schematic-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 48px; padding: 7px 12px; background: color-mix(in srgb, var(--field) 65%, transparent); }
+.v38-schematic-toolbar button { min-height: 31px; padding: 6px 9px; border: 1px solid var(--field-line); border-radius: 7px; background: var(--field); color: var(--field-fg); font-size: 10px; }
+.v38-schematic-toolbar button:disabled { opacity: .42; cursor: not-allowed; }
+.v38-schematic-toolbar button[data-apply]:not(:disabled) { border-color: #16a34a; color: #22c55e; }
+.v38-schematic-toolbar .v38-schem-style { min-width: 120px; font-weight: 700; }
+.v38-schem-toolbar-spacer { flex: 1 1 auto; }
+.v38-schem-speed { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 6px !important; white-space: nowrap; }
+.v38-schem-speed select { width: 65px; min-width: 65px; padding: 5px 6px; }
+.v38-schematic-toolbar [data-sim] { border-color: var(--accent); background: var(--accent); color: #fff; }
+.v38-schem-hint { flex: 0 0 auto; min-height: 31px; padding: 7px 14px; border-bottom: 1px solid var(--field-line); color: var(--muted); font-size: 10px; line-height: 1.45; }
+.v38-schem-hint[data-state=warning] { color: #d97706; }
+.v38-schem-hint[data-state=ok] { color: #16a34a; }
+.v38-schematic-body { display: grid; grid-template-columns: minmax(0,1fr) 350px; flex: 1 1 auto; min-height: 0; padding: 10px; gap: 10px; overflow: hidden; }
+.v38-schematic-diagram { min-width: 0; min-height: 0; overflow: auto; background: #e8edf4; border: 1px solid var(--field-line); border-radius: 9px; }
+.v38-schematic-diagram svg { width: 100%; min-width: 920px; height: auto; }
+.v38-schematic-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow: auto; padding: 0 1px 2px; }
+.v38-schem-sim-card,.v38-schem-side-section,.v38-schem-serial-card { padding: 10px; border: 1px solid var(--field-line); border-radius: 9px; background: var(--field); }
+.v38-schem-section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.v38-schem-section-title h3,.v38-schem-serial-card h3 { margin: 0; color: var(--field-fg); font-size: 12px; font-weight: 750; }
+.v38-schem-section-title>span { color: var(--muted); font-size: 9px; }
+.v38-schem-status { padding: 4px 7px; border: 1px solid var(--field-line); border-radius: 99px; background: var(--dlg); }
+.v38-schem-sim-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 8px; }
+.v38-schem-sim-summary>div { display: flex; flex-direction: column; gap: 3px; padding: 8px; border: 1px solid var(--field-line); border-radius: 7px; background: var(--dlg); }
+.v38-schem-sim-summary strong { color: var(--dlg-fg); font-size: 17px; }
+.v38-schem-sim-summary span { color: var(--muted); font-size: 9px; }
+.v38-schem-sim-card p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.v38-schem-side-section { min-height: 0; }
+.v38-schem-pin-section { flex: 1 1 auto; }
+.v38-schem-unit { margin: 0 0 7px; padding: 8px; background: var(--dlg); }
+.v38-schem-unit header { display: flex; align-items: center; justify-content: space-between; gap: 7px; margin-bottom: 7px; color: var(--dlg-fg); font-size: 10px; }
+.v38-schem-unit header span { color: var(--muted); font-size: 9px; }
+.v38-schem-unit .uno-schematic-term-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.v38-schem-unit .uno-schematic-term-grid label { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-width: 0; color: var(--muted); font-size: 10px; }
+.v38-schem-unit .uno-schematic-term-grid label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v38-schem-unit select { width: 82px; min-width: 0; padding: 4px 5px; font-size: 10px; }
+.v38-schem-unit output { color: var(--dlg-fg); font-size: 10px; }
+.v38-schem-empty-side { padding: 12px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.v38-schem-serial-card pre { min-height: 72px; max-height: 120px; margin: 7px 0 0; padding: 8px; overflow: auto; border-radius: 6px; background: #080f1c; color: #94a3b8; font: 10px/1.45 Consolas,monospace; white-space: pre-wrap; }
+.v38-schematic-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 13px; border-top: 1px solid var(--field-line); color: var(--muted); font-size: 9px; }
+.v38-schem-foot-tag { flex: 0 0 auto; color: var(--accent); font-weight: 700; }
+.v38-schematic-dialog .uno-schematic-ok,.v38-schematic-dialog .uno-schematic-problems { margin: 0; font-size: 10px; }
+.v38-schematic-dialog .uno-schematic-problems { padding: 8px; }
+
+@media (max-width: 900px) {
+  .v38-schematic-body { grid-template-columns: minmax(0,1fr) 320px; }
+  .v38-settings-layout { grid-template-columns: 215px minmax(0,1fr); }
+}
+@media (max-width: 700px) {
+  #overlay .dlg.v38-settings-dialog { width: 100vw !important; height: 100dvh; max-width: 100vw; max-height: 100dvh; padding: 10px; border: 0; border-radius: 0; }
+  .v38-settings-mobile-close { display: grid; place-items: center; }
+  .v38-settings-layout { grid-template-columns: minmax(0,1fr); }
+  .v38-settings-nav-toggle { display: inline-flex; flex: 0 0 auto; min-height: 30px; padding: 5px 8px; border: 1px solid var(--field-line); border-radius: 7px; background: var(--field); color: var(--field-fg); font-size: 10px; }
+  .v38-settings-nav { display: none; position: absolute; z-index: 8; top: 0; left: 0; width: min(270px,85vw); max-height: 100%; box-shadow: 0 15px 40px #0008; }
+  .v38-settings-nav-open .v38-settings-nav { display: flex; }
+  .v38-settings-content { padding-right: 2px; }
+  .v38-setting-row { align-items: flex-start; gap: 8px; }
+  .v38-setting-controls { max-width: 58%; flex-wrap: wrap; }
+  .v38-setting-controls>select { min-width: 110px; max-width: 100%; }
+  .v38-storage-head,.v38-storage-row { grid-template-columns: 22px minmax(100px,1fr) 65px; }
+  .v38-storage-head span:nth-child(3),.v38-storage-row span { display: none; }
+  .v38-ai-settings-dialog { width: 100vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .v38-ai-settings-grid,.v38-ai-context-fieldset { grid-template-columns: 1fr; }
+  .v38-ai-settings-dialog>footer { gap: 5px; flex-wrap: wrap; padding: 8px 10px; }
+  .v38-ai-settings-dialog>footer button { flex: 1 1 auto; min-width: 0; font-size: 10px; }
+  .v38-ai-settings-dialog>footer .spacer { display: none; }
+  .v38-schematic-dialog { width: 100vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+  .v38-schematic-toolbar { gap: 5px; padding: 6px 8px; }
+  .v38-schematic-toolbar button { min-height: 30px; padding: 5px 7px; font-size: 9px; }
+  .v38-schematic-body { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(240px,1fr) minmax(260px,.85fr); overflow: auto; }
+  .v38-schematic-side { overflow: visible; }
+  .v38-schematic-foot { align-items: flex-start; }
+  .v38-schem-foot-tag { display: none; }
+}
+@media (max-width: 420px) {
+  .v38-ai-head { flex-wrap: wrap; }
+  .uno-ai-brand-title { min-width: 85px; }
+  .uno-ai-profile { max-width: 104px; }
+  .v38-ai-tabs { padding: 0 8px; }
+  .v38-ai-tabs button { padding: 9px 8px; font-size: 10px; }
+  .v38-schem-toolbar-spacer { display: none; }
+  .v38-schem-speed { margin-left: auto; }
+}
+
+
+/* Ajustements de finition V38 : profils intégrés et schéma */
+.v38-ai-settings-dialog select:disabled,
+.v38-ai-settings-dialog input:read-only {
+  opacity: .78;
+  cursor: not-allowed;
+}
+.v38-schematic-toolbar select:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.v38-schematic-toolbar [data-ai] {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--field-line));
+  color: var(--accent);
+}
+.v38-schematic-toolbar [data-ai]:hover {
+  background: color-mix(in srgb, var(--accent) 12%, var(--field));
+}
+@media (max-width: 700px) {
+  .v38-ai-profile-row { grid-template-columns: minmax(0,1fr) !important; gap: 5px !important; }
+  .v38-settings-page-title h3 { font-size: 13px; }
+  .v38-setting-copy>span { font-size: 11px; }
+  .v38-setting-copy small { font-size: 9px; }
+}
