@@ -6,26 +6,33 @@
 
   const STORAGE = 'uno.ai.web.profiles.v1';
   const ACTIVE = 'uno.ai.web.active.v1';
-  const CONTEXT = 'uno.ai.web.context.v1';
+  const CONTEXT = 'uno.ai.web.context.v1.';
+  const ASSISTANT_SETTINGS_PREFIX = 'uno.ai.web.assistant-settings.v1.';
+  const SESSION_PREFIX = 'uno.ai.web.sessions.v1.';
   const HISTORY_PREFIX = 'uno.ai.web.history.v1.';
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // Fournisseurs et modèles alignés sur AI_BUILTINS / AI_MODEL_PRESETS de V38_main.py.
   const PROVIDERS = {
     openai: {
-      label: 'OpenAI', endpoint: 'https://api.openai.com/v1/responses', model: 'gpt-6.3-astra',
+      label: 'OpenAI', endpoint: 'https://api.openai.com/v1/responses', model: 'gpt-5.6-luna',
+      models: ['gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna'],
       help: 'Clé API OpenAI : https://platform.openai.com/api-keys'
     },
     gemini: {
-      label: 'Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/interactions', model: 'gemini-3.8-flash',
+      label: 'Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/interactions', model: 'gemini-3.7-flash',
+      models: ['gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'],
       help: 'Clé API Google AI : https://aistudio.google.com/apikey'
     },
     claude: {
-      label: 'Claude', endpoint: 'https://api.anthropic.com/v1/messages', model: 'claude-sonnet-5-6',
+      label: 'Claude', endpoint: 'https://api.anthropic.com/v1/messages', model: 'claude-sonnet-5',
+      models: ['claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5-20251001', 'claude-sonnet-4-6', 'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6'],
       help: 'Clé API Claude : https://console.anthropic.com/settings/keys'
     },
     mistral: {
       label: 'Mistral AI', endpoint: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest',
+      models: ['mistral-medium-latest', 'mistral-large-latest', 'mistral-small-latest'],
       help: 'Clé API Mistral : https://console.mistral.ai/api-keys/'
     }
   };
@@ -52,9 +59,9 @@
       const saved = stored.find((p) => p.id === base.id);
       if (!saved) return { ...base };
       // Migration automatique des modèles Claude intégrés utilisés par les profils Web précédents.
-      const oldClaudeModels = ['claude-sonnet-5', 'claude-sonnet-5-5'];
-      const migrated = base.id === 'claude' && oldClaudeModels.includes(saved.model)
-        ? { ...saved, model: 'claude-sonnet-5-6' }
+      const oldModels = { openai: ['gpt-6.3-astra'], gemini: ['gemini-3.8-flash'], claude: ['claude-sonnet-5-6', 'claude-sonnet-5-5'] };
+      const migrated = (oldModels[base.id] || []).includes(saved.model)
+        ? { ...saved, model: base.model }
         : saved;
       return { ...base, ...migrated };
     });
@@ -70,7 +77,36 @@
   function activeProfile() { return profiles().find((p) => p.id === activeId()) || profiles()[0]; }
   function getHistory(id) { return readJSON(HISTORY_PREFIX + id, []); }
   function putHistory(id, items) { writeJSON(HISTORY_PREFIX + id, items.slice(-40)); }
-  function getContextOptions() { return Object.assign({ project: true, selected: true, code: true }, readJSON(CONTEXT, {})); }
+  const ASSISTANT_DEFAULTS = {
+    level: 'Standard', style: 'Normal',
+    include_block: true, include_diagram: false, include_code: false,
+    include_libraries: false, include_board: false, include_port: false,
+    include_compile_errors: false, include_serial: false,
+    include_app_settings: true, debug: false,
+    voice_input: true, read_responses: true, auto_read: false
+  };
+  function getAssistantSettings(id = (panelProfileId || activeId())) {
+    return Object.assign({}, ASSISTANT_DEFAULTS, readJSON(ASSISTANT_SETTINGS_PREFIX + id, {}));
+  }
+  function saveAssistantSettings(id, value) {
+    return writeJSON(ASSISTANT_SETTINGS_PREFIX + id, Object.assign({}, ASSISTANT_DEFAULTS, value));
+  }
+  function getContextOptions(id = (panelProfileId || activeId())) {
+    const a = getAssistantSettings(id);
+    return {
+      project: !!a.include_diagram,
+      selected: !!a.include_block,
+      code: !!a.include_code,
+      libraries: !!a.include_libraries,
+      board: !!a.include_board,
+      port: !!a.include_port,
+      compileErrors: !!a.include_compile_errors,
+      serial: !!a.include_serial,
+      appSettings: !!a.include_app_settings
+    };
+  }
+  function getSessions(id) { return readJSON(SESSION_PREFIX + id, []); }
+  function saveSessions(id, list) { return writeJSON(SESSION_PREFIX + id, list.slice(-30)); }
 
   function studio() { return root.UnoStudio || null; }
   function selectedNode() {
@@ -82,10 +118,13 @@
     const out = [];
     if (extra) out.push('CONTEXTE DEMANDÉ :\n' + extra);
     if (!s) return out.join('\n\n');
+
     if (opts.project) {
       try {
         const data = s.serialize();
-        out.push(`PROJET : ${data.project || 'Sans nom'}\nBlocs : ${(data.nodes || []).length}\nLiaisons : ${(data.connections || []).length}\nBlocs utilisés : ${(data.nodes || []).map((n) => n.title || n.kind).join(', ') || 'aucun'}`);
+        const nodeLines = (data.nodes || []).map((n, i) => `${i + 1}. ${n.title || n.kind} [${n.kind}] — ${JSON.stringify(n.params || n.p || {})}`);
+        const edges = (data.connections || []).map((c) => `${c.from || c.source} → ${c.to || c.target}${c.branch ? ` (${c.branch})` : ''}`);
+        out.push(`ORGANIGRAMME : ${data.project || 'Sans nom'}\nBlocs : ${(data.nodes || []).length}\nLiaisons : ${(data.connections || []).length}\n${nodeLines.join('\n')}\nLIAISONS :\n${edges.join('\n')}`);
       } catch (_) {}
     }
     if (opts.selected) {
@@ -96,14 +135,41 @@
       const code = $('#code')?.textContent || s.S?.lastCode || '';
       if (code) out.push('CODE ARDUINO GÉNÉRÉ :\n```cpp\n' + code.slice(0, 18000) + '\n```');
     }
+    if (opts.libraries) {
+      const libs = s.S?.integrated ? Object.keys(s.S.integrated).filter((k) => s.S.integrated[k]) : [];
+      out.push('BIBLIOTHÈQUES / MODULES ACTIVÉS :\n' + (libs.join(', ') || 'Aucune information disponible.'));
+    }
+    if (opts.board) {
+      const board = $('#board-name')?.textContent || $('#board')?.value || s.S?.prefs?.board || 'Arduino UNO (par défaut)';
+      out.push('CARTE CIBLE : ' + board);
+    }
+    if (opts.port) {
+      const port = $('#port')?.value || 'Aucun port sélectionné';
+      out.push('PORT SÉRIE : ' + port);
+    }
+    if (opts.compileErrors) {
+      const last = s.S?.lastCompileError || s.S?.compileError || '';
+      const status = $('#status')?.textContent || '';
+      out.push('DERNIÈRES ERREURS DE COMPILATION :\n' + (last || (/erreur|échec|error/i.test(status) ? status : 'Aucune erreur disponible dans la session Web.')));
+    }
+    if (opts.serial) {
+      const serial = $('#monitor')?.textContent || '';
+      out.push('DERNIERS MESSAGES DU MONITEUR SÉRIE :\n' + (serial.slice(-5000) || 'Aucune donnée série disponible.'));
+    }
+    if (opts.appSettings) {
+      const prefs = s.S?.prefs || {};
+      const safe = {};
+      ['mode', 'show_grid', 'repeat_frames_always', 'schema_style', 'autosave', 'autosave_seconds'].forEach((key) => {
+        if (key in prefs) safe[key] = prefs[key];
+      });
+      out.push('RÉGLAGES DE UNO STUDIO (lecture seule) :\n' + JSON.stringify(safe));
+    }
     const catalog = root.UNO_BLOCKS?.CATS;
     if (catalog) {
-      const kinds = Object.entries(catalog).flatMap(([category, items]) =>
-        (items || []).map((item) => `${item[1]} (${category})`)
-      );
+      const kinds = Object.entries(catalog).flatMap(([category, items]) => (items || []).map((item) => `${item[1]} (${category})`));
       if (kinds.length) out.push('TYPES DE BLOCS WEB DISPONIBLES :\n' + kinds.join(', '));
     }
-    out.push('FORMAT DE PROPOSITION : n’invente pas les titres existants ; utilise les titres exacts du contexte. Toute proposition est présentée avant application.');
+    out.push('N’invente pas les titres existants. Toute proposition de modification est présentée avant application.');
     return out.join('\n\n');
   }
 
@@ -414,7 +480,7 @@
     const id = panelProfileId || activeId();
     const items = getHistory(id);
     if (!items.length) {
-      box.innerHTML = `<div class="uno-ai-empty"><strong>Bonjour, je suis l’assistant UNO Studio.</strong>Je peux expliquer un bloc, analyser ton organigramme, t’aider à corriger le code Arduino ou répondre à tes questions.<br><br>Configure une clé API dans ⚙ Paramètres pour commencer.</div>`;
+      box.innerHTML = `<div class="uno-ai-empty"><div class="uno-ai-empty-mark">✦</div><strong>Bonjour, je suis l’assistant UNO Studio.</strong><span>Je peux expliquer un bloc, analyser ton organigramme, vérifier ton code Arduino et proposer des modifications que tu peux valider avant application.</span><small>Configure une clé API dans les paramètres pour commencer.</small></div>`;
     } else {
       box.innerHTML = items.map((m, index) => {
         const proposal = m.role === 'assistant' ? extractProposal(m.content) : null;
@@ -424,6 +490,61 @@
       }).join('');
     }
     box.scrollTop = box.scrollHeight;
+  }
+
+  function startNewDiscussion() {
+    const id = panelProfileId || activeId();
+    const current = getHistory(id);
+    if (current.length) {
+      const firstUser = current.find((m) => m.role === 'user');
+      const title = String(firstUser?.content || 'Discussion').split('\n')[0].replace(/^CONTEXTE.*$/i, '').trim().slice(0, 64) || 'Discussion';
+      const archived = getSessions(id);
+      archived.push({ id: 'session-' + Date.now().toString(36), title, savedAt: new Date().toISOString(), messages: current });
+      saveSessions(id, archived);
+    }
+    putHistory(id, []);
+    renderMessages();
+    $('#uno-ai-input')?.focus();
+  }
+
+  function openHistory() {
+    const id = panelProfileId || activeId();
+    const sessions = getSessions(id).slice().reverse();
+    const overlay = document.createElement('div');
+    overlay.className = 'uno-feature-overlay';
+    overlay.innerHTML = `
+      <section class="uno-feature-dialog uno-ai-history-dialog" role="dialog" aria-modal="true" aria-label="Historique des discussions">
+        <header><div><h2>Historique des discussions</h2><p>${esc(profileName(id))} · conversations conservées dans ce navigateur</p></div><button type="button" class="sq" data-close aria-label="Fermer">×</button></header>
+        <div class="uno-feature-dialog-body"><input id="uno-ai-history-search" type="search" placeholder="Rechercher une discussion…"><div class="uno-ai-history-list" id="uno-ai-history-list"></div></div>
+        <footer><span class="spacer"></span><button type="button" data-close>Fermer</button></footer>
+      </section>`;
+    document.body.appendChild(overlay);
+    const list = $('#uno-ai-history-list', overlay);
+    const paint = (q = '') => {
+      const filtered = sessions.filter((session) => (session.title + ' ' + session.messages.map((m) => m.content).join(' ')).toLowerCase().includes(q.toLowerCase()));
+      list.innerHTML = filtered.length ? filtered.map((session) => `<button type="button" class="uno-ai-history-item" data-session="${esc(session.id)}"><strong>${esc(session.title)}</strong><small>${new Date(session.savedAt).toLocaleString('fr-FR')} · ${session.messages.length} message(s)</small><span>${esc((session.messages.find((m) => m.role === 'user')?.content || '').slice(0, 150))}</span></button>`).join('') : '<div class="uno-ai-history-empty">Aucune ancienne discussion pour ce profil.</div>';
+    };
+    paint();
+    $('#uno-ai-history-search', overlay).addEventListener('input', (e) => paint(e.target.value));
+    const close = () => overlay.remove();
+    overlay.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    list.addEventListener('click', (e) => {
+      const item = e.target.closest('[data-session]');
+      if (!item) return;
+      const session = sessions.find((s) => s.id === item.dataset.session);
+      if (!session) return;
+      const current = getHistory(id);
+      if (current.length) {
+        const archived = getSessions(id);
+        archived.push({ id: 'session-' + Date.now().toString(36), title: 'Discussion précédente', savedAt: new Date().toISOString(), messages: current });
+        saveSessions(id, archived);
+      }
+      putHistory(id, session.messages);
+      saveSessions(id, getSessions(id).filter((s) => s.id !== session.id));
+      renderMessages();
+      close();
+    });
   }
 
   function profileName(id) { return profiles().find((p) => p.id === id)?.name || 'Assistant IA'; }
@@ -442,29 +563,40 @@
     if (!host) return;
     host.innerHTML = `
       <section class="uno-ai-panel">
-        <header class="uno-ai-head">
-          <button type="button" class="sq lg" id="uno-ai-back" title="Revenir aux propriétés">←</button>
-          <div class="panel-title right">✦ <span>ASSISTANT IA</span></div>
-          <select class="uno-ai-profile" id="uno-ai-profile" aria-label="Profil IA"></select>
-          <button type="button" class="sq" id="uno-ai-new" title="Nouvelle discussion">＋</button>
-          <button type="button" class="sq" id="uno-ai-settings" title="Paramètres IA">⚙</button>
+        <header class="uno-ai-head v38-ai-head">
+          <span class="uno-ai-brand-mark" aria-hidden="true">✦</span>
+          <strong class="uno-ai-brand-title">Assistant IA</strong>
+          <select class="uno-ai-profile" id="uno-ai-profile" aria-label="Changer de profil IA"></select>
+          <div class="uno-ai-head-actions">
+            <button type="button" class="sq" id="uno-ai-new" title="Nouvelle discussion">＋</button>
+            <button type="button" class="sq" id="uno-ai-history" title="Historique des discussions">◷</button>
+            <button type="button" class="uno-ai-options-button" id="uno-ai-options-button">☷ <span>Options</span></button>
+            <button type="button" class="sq" id="uno-ai-back" title="Revenir aux propriétés">×</button>
+          </div>
         </header>
-        <div class="uno-ai-toolbar">
-          <button type="button" data-uno-ai-quick="selected">Expliquer le bloc sélectionné</button>
-          <button type="button" data-uno-ai-quick="program">Analyser le programme</button>
-        </div>
-        <div class="uno-ai-context">
-          <label><input type="checkbox" data-uno-ai-context="project" checked> Projet</label>
-          <label><input type="checkbox" data-uno-ai-context="selected" checked> Bloc sélectionné</label>
-          <label><input type="checkbox" data-uno-ai-context="code" checked> Code Arduino</label>
+        <div class="uno-ai-options-menu" id="uno-ai-options-menu" hidden>
+          <div class="uno-ai-options-title">ACTIONS RAPIDES</div>
+          <button type="button" data-uno-ai-quick="selected">💡 Expliquer le bloc sélectionné</button>
+          <button type="button" data-uno-ai-quick="program">🧪 Tester mon programme</button>
+          <div class="uno-ai-options-title">CONTEXTE ENVOYÉ À L’IA</div>
+          <label><input type="checkbox" data-uno-ai-context="include_block"> Bloc sélectionné</label>
+          <label><input type="checkbox" data-uno-ai-context="include_diagram"> Organigramme complet</label>
+          <label><input type="checkbox" data-uno-ai-context="include_code"> Code Arduino généré</label>
+          <label><input type="checkbox" data-uno-ai-context="include_libraries"> Bibliothèques utilisées</label>
+          <label><input type="checkbox" data-uno-ai-context="include_board"> Carte Arduino</label>
+          <label><input type="checkbox" data-uno-ai-context="include_port"> Port sélectionné</label>
+          <label><input type="checkbox" data-uno-ai-context="include_compile_errors"> Dernières erreurs de compilation</label>
+          <label><input type="checkbox" data-uno-ai-context="include_serial"> Messages du moniteur série</label>
+          <label><input type="checkbox" data-uno-ai-context="include_app_settings"> Réglages de UNO Studio</label>
+          <button type="button" data-uno-ai-open-settings>⚙ Paramètres de l’IA</button>
         </div>
         <div class="uno-ai-messages" id="uno-ai-messages"></div>
         <div class="uno-ai-typing" id="uno-ai-typing" hidden><i></i><i></i><i></i><span>Réponse en cours…</span></div>
         <div class="uno-ai-compose">
           <textarea id="uno-ai-input" rows="3" placeholder="Pose ta question à l’assistant…"></textarea>
-          <button type="button" class="primary" id="uno-ai-send">Envoyer</button>
+          <button type="button" class="primary" id="uno-ai-send">➤ Envoyer</button>
         </div>
-        <div class="uno-ai-footnote">Les clés API sont conservées uniquement dans ce navigateur, pas dans ton compte Google. Les appels directs dépendent des autorisations CORS du fournisseur.</div>
+        <div class="uno-ai-footnote">Les clés API et les discussions sont conservées dans ce navigateur. Elles ne sont pas synchronisées avec le compte Google.</div>
       </section>`;
     mounted = true;
     const select = $('#uno-ai-profile');
@@ -473,18 +605,20 @@
       panelProfileId = select.value;
       localStorage.setItem(ACTIVE, panelProfileId);
       renderMessages();
+      syncContextChecks();
     });
     $('#uno-ai-back').addEventListener('click', () => {
       $('#right-ai').hidden = true;
       $('#right-info').hidden = false;
       document.body.classList.remove('mobile-right-open');
     });
-    $('#uno-ai-new').addEventListener('click', () => {
-      if (panelProfileId) putHistory(panelProfileId, []);
-      renderMessages();
-      $('#uno-ai-input')?.focus();
+    $('#uno-ai-new').addEventListener('click', startNewDiscussion);
+    $('#uno-ai-history').addEventListener('click', openHistory);
+    $('#uno-ai-options-button').addEventListener('click', () => {
+      const options = $('#uno-ai-options-menu');
+      options.hidden = !options.hidden;
+      if (!options.hidden) syncContextChecks();
     });
-    $('#uno-ai-settings').addEventListener('click', openSettings);
     $('#uno-ai-send').addEventListener('click', () => sendFromInput());
     $('#uno-ai-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendFromInput(); }
@@ -501,19 +635,40 @@
         else showProposalDialog({ ...proposal, message: `Aperçu : ${proposal.message || 'Modification proposée.'}` });
         return;
       }
-      const b = e.target.closest('[data-uno-ai-quick]');
-      if (!b) return;
-      if (b.dataset.unoAiQuick === 'selected') explainSelected();
-      else analyzeProgram();
+      const quick = e.target.closest('[data-uno-ai-quick]');
+      if (quick) {
+        $('#uno-ai-options-menu').hidden = true;
+        if (quick.dataset.unoAiQuick === 'selected') explainSelected();
+        else analyzeProgram();
+        return;
+      }
+      if (e.target.closest('[data-uno-ai-open-settings]')) {
+        $('#uno-ai-options-menu').hidden = true;
+        openSettings();
+      }
     });
     host.addEventListener('change', (e) => {
       const key = e.target.dataset.unoAiContext;
       if (!key) return;
-      const options = getContextOptions();
-      options[key] = e.target.checked;
-      writeJSON(CONTEXT, options);
+      const id = panelProfileId || activeId();
+      const settings = getAssistantSettings(id);
+      settings[key] = e.target.checked;
+      saveAssistantSettings(id, settings);
     });
+    document.addEventListener('pointerdown', (event) => {
+      const options = $('#uno-ai-options-menu');
+      if (options && !options.hidden && !options.contains(event.target) && !$('#uno-ai-options-button')?.contains(event.target)) options.hidden = true;
+    });
+    syncContextChecks();
     renderMessages();
+  }
+
+  function syncContextChecks() {
+    const id = panelProfileId || activeId();
+    const settings = getAssistantSettings(id);
+    document.querySelectorAll('#uno-ai-options-menu [data-uno-ai-context]').forEach((input) => {
+      input.checked = !!settings[input.dataset.unoAiContext];
+    });
   }
 
   function refreshProfileSelect() {
@@ -617,27 +772,60 @@
     const overlay = document.createElement('div');
     overlay.className = 'uno-feature-overlay';
     overlay.innerHTML = `
-      <section class="uno-feature-dialog uno-ai-settings-dialog" role="dialog" aria-modal="true" aria-label="Paramètres de l'assistant IA">
-        <header><h2>Paramètres de l’assistant IA</h2><button type="button" class="sq" data-close aria-label="Fermer">×</button></header>
-        <div class="uno-feature-dialog-body">
-          <label>Profil<select id="uno-ai-settings-profile">${list.map((p) => `<option value="${esc(p.id)}" ${p.id === current.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-          <div class="uno-ai-settings-grid">
-            <label>Nom du profil<input id="uno-ai-name" maxlength="50" value="${esc(current.name)}"></label>
-            <label>Fournisseur<select id="uno-ai-provider">
-              ${Object.entries(PROVIDERS).map(([id,p]) => `<option value="${id}" ${current.provider === id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
-              <option value="openai-compatible" ${current.provider === 'openai-compatible' ? 'selected' : ''}>Autre (compatible OpenAI)</option>
-            </select></label>
-            <label>Modèle<input id="uno-ai-model" value="${esc(current.model)}" placeholder="Nom exact du modèle"></label>
-            <label>Point d’accès API<input id="uno-ai-endpoint" value="${esc(current.endpoint)}" spellcheck="false"></label>
-            <label class="wide">Clé API<input id="uno-ai-key" type="password" autocomplete="off" value="${esc(current.apiKey)}" placeholder="Colle ta clé API ici"></label>
-          </div>
-          <p class="uno-ai-security-note">La clé est enregistrée uniquement dans le stockage local de ce navigateur. Elle n’est pas envoyée à Firebase ni intégrée au site public. Sur un autre appareil, configure ta clé séparément. Toute personne ayant accès à ce navigateur peut potentiellement la retrouver.</p>
-          <p class="uno-ai-provider-note" id="uno-ai-provider-note"></p>
+      <section class="uno-feature-dialog uno-ai-settings-dialog v38-ai-settings-dialog" role="dialog" aria-modal="true" aria-label="Paramètres de l’assistant IA">
+        <header><div><h2>PARAMÈTRES DE L’ASSISTANT IA</h2><p>Profils, clé API, modèles et comportement de l’assistant.</p></div><button type="button" class="sq" data-close aria-label="Fermer">×</button></header>
+        <nav class="v38-ai-tabs" role="tablist">
+          <button type="button" class="active" data-tab="key" role="tab" aria-selected="true">🔑 Clé API</button>
+          <button type="button" data-tab="options" role="tab" aria-selected="false">⚙ Assistant &amp; options</button>
+        </nav>
+        <div class="uno-feature-dialog-body v38-ai-settings-body">
+          <section class="v38-ai-tab-panel active" data-panel="key">
+            <label class="v38-ai-profile-row">IA / Profil<select id="uno-ai-settings-profile">${list.map((p) => `<option value="${esc(p.id)}" ${p.id === current.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+            <div class="v38-ai-settings-grid">
+              <label>Nom du profil<div class="v38-ai-inline"><input id="uno-ai-name" maxlength="50"><button type="button" data-rename title="Renommer ce profil">✎</button></div></label>
+              <label>Fournisseur<select id="uno-ai-provider">
+                ${Object.entries(PROVIDERS).map(([id,p]) => `<option value="${id}">${esc(p.label)}</option>`).join('')}
+                <option value="openai-compatible">Autre fournisseur (compatible OpenAI)</option>
+              </select></label>
+              <label>Modèle<input id="uno-ai-model" list="uno-ai-model-options" placeholder="Identifiant exact du modèle"><datalist id="uno-ai-model-options"></datalist></label>
+              <label>URL API<input id="uno-ai-endpoint" spellcheck="false" placeholder="https://…"></label>
+              <label class="wide">Clé API<div class="v38-ai-key-field"><input id="uno-ai-key" type="password" autocomplete="off" placeholder="Colle ta clé API ici"><button type="button" data-reveal aria-label="Afficher ou masquer la clé">◉</button></div></label>
+            </div>
+            <div class="v38-ai-key-status"><span id="uno-ai-valid-icon"></span><strong id="uno-ai-valid-text">Ajoute une clé API pour configurer cette IA.</strong></div>
+            <p class="uno-ai-provider-note" id="uno-ai-provider-note"></p>
+            <p class="uno-ai-security-note">Les clés API sont enregistrées uniquement dans le stockage local de ce navigateur. Elles ne sont pas envoyées à Firebase ni intégrées au code Arduino généré. Sur un autre appareil, configure ta clé séparément.</p>
+          </section>
+          <section class="v38-ai-tab-panel" data-panel="options" hidden>
+            <div class="v38-ai-settings-grid options-grid">
+              <label>Niveau d’assistance<select id="uno-ai-level"><option>Essentiel</option><option>Standard</option><option>Avancé</option><option>Expert Arduino</option></select></label>
+              <label>Style des réponses<select id="uno-ai-style"><option>Simple</option><option>Normal</option><option>Détaillé</option><option>Tutoriel</option></select></label>
+            </div>
+            <fieldset class="v38-ai-context-fieldset"><legend>Ce que l’assistant peut voir</legend>
+              <label><input type="checkbox" data-assistant-setting="include_block"> Bloc sélectionné</label>
+              <label><input type="checkbox" data-assistant-setting="include_diagram"> Organigramme complet</label>
+              <label><input type="checkbox" data-assistant-setting="include_code"> Code Arduino généré</label>
+              <label><input type="checkbox" data-assistant-setting="include_libraries"> Bibliothèques utilisées</label>
+              <label><input type="checkbox" data-assistant-setting="include_board"> Carte Arduino</label>
+              <label><input type="checkbox" data-assistant-setting="include_port"> Port sélectionné</label>
+              <label><input type="checkbox" data-assistant-setting="include_compile_errors"> Dernières erreurs de compilation</label>
+              <label><input type="checkbox" data-assistant-setting="include_serial"> Derniers messages du moniteur série</label>
+              <label><input type="checkbox" data-assistant-setting="include_app_settings"> Réglages de UNO Studio (lecture seule)</label>
+            </fieldset>
+            <fieldset class="v38-ai-context-fieldset"><legend>Comportement et voix</legend>
+              <label><input type="checkbox" data-assistant-setting="debug"> Aide au diagnostic approfondi</label>
+              <label><input type="checkbox" data-assistant-setting="voice_input"> Autoriser l’entrée vocale</label>
+              <label><input type="checkbox" data-assistant-setting="read_responses"> Autoriser la lecture vocale</label>
+              <label><input type="checkbox" data-assistant-setting="auto_read"> Lire automatiquement les réponses</label>
+            </fieldset>
+            <div class="v38-ai-test-row"><button type="button" data-mic-test>🎤 Tester le microphone</button><button type="button" data-voice-test>🔊 Tester la voix</button></div>
+            <p class="uno-ai-security-note">Chaque profil conserve ses réglages séparément. Les options de contexte sont facultatives et peuvent inclure des informations techniques du projet dans la demande envoyée au fournisseur IA.</p>
+          </section>
           <div class="uno-ai-test-result" id="uno-ai-test-result" aria-live="polite"></div>
         </div>
         <footer>
           <button type="button" data-add>＋ Ajouter une IA</button>
-          <button type="button" data-delete class="danger">Supprimer ce profil</button>
+          <button type="button" data-add-model>＋ Ajouter un modèle</button>
+          <button type="button" data-delete class="danger">Supprimer la clé API</button>
           <span class="spacer"></span>
           <button type="button" data-test>Tester la connexion</button>
           <button type="button" data-save class="primary">Enregistrer</button>
@@ -645,113 +833,296 @@
       </section>`;
     document.body.appendChild(overlay);
 
-    const $d = (s) => $(s, overlay);
+    const $d = (selector) => $(selector, overlay);
     let selected = current.id;
-    function loadProfile(id) {
-      const p = profiles().find((x) => x.id === id);
-      if (!p) return;
-      selected = p.id;
-      $d('#uno-ai-name').value = p.name || '';
-      $d('#uno-ai-provider').value = p.provider;
-      $d('#uno-ai-model').value = p.model || '';
-      $d('#uno-ai-endpoint').value = p.endpoint || '';
-      $d('#uno-ai-key').value = p.apiKey || '';
-      updateProviderNote();
+    let keyWasValidated = Boolean(current.valid && current.apiKey);
+    let currentAssistant = getAssistantSettings(selected);
+    let busyTest = false;
+
+    function setTab(tab) {
+      overlay.querySelectorAll('[data-tab]').forEach((button) => {
+        const active = button.dataset.tab === tab;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-selected', String(active));
+      });
+      overlay.querySelectorAll('[data-panel]').forEach((panel) => {
+        const active = panel.dataset.panel === tab;
+        panel.hidden = !active;
+        panel.classList.toggle('active', active);
+      });
     }
-    function updateProviderNote() {
-      const type = $d('#uno-ai-provider').value;
-      const info = PROVIDERS[type];
-      $d('#uno-ai-provider-note').textContent = info ? `Modèle conseillé : ${info.model}. ${info.help}` : 'Endpoint compatible avec le format OpenAI Chat Completions.';
+
+    function refreshModelList(profile) {
+      const options = [...(PROVIDERS[profile.provider]?.models || []), ...(profile.models || [])];
+      const datalist = $d('#uno-ai-model-options');
+      datalist.innerHTML = options.map((model) => {
+        const id = typeof model === 'string' ? model : model.id;
+        return id ? `<option value="${esc(id)}"></option>` : '';
+      }).join('');
     }
-    function collect() {
+
+    function collectProfile() {
       const providerId = $d('#uno-ai-provider').value;
       const base = PROVIDERS[providerId] || {};
+      const old = profiles().find((p) => p.id === selected) || {};
       return {
+        ...old,
         id: selected,
         name: $d('#uno-ai-name').value.trim() || base.label || 'Mon IA',
         provider: providerId,
         model: $d('#uno-ai-model').value.trim(),
         endpoint: $d('#uno-ai-endpoint').value.trim(),
-        apiKey: $d('#uno-ai-key').value.trim()
+        apiKey: $d('#uno-ai-key').value.trim(),
+        valid: keyWasValidated,
+        models: Array.isArray(old.models) ? old.models : []
       };
     }
-    function saveCurrent() {
-      const cfg = collect();
+
+    function collectAssistantSettings() {
+      const result = {
+        level: $d('#uno-ai-level').value,
+        style: $d('#uno-ai-style').value
+      };
+      overlay.querySelectorAll('[data-assistant-setting]').forEach((input) => {
+        result[input.dataset.assistantSetting] = input.checked;
+      });
+      return result;
+    }
+
+    function updateStatus() {
+      const profile = collectProfile();
+      const hasKey = Boolean(profile.apiKey);
+      const valid = hasKey && keyWasValidated;
+      const icon = $d('#uno-ai-valid-icon');
+      const text = $d('#uno-ai-valid-text');
+      icon.textContent = valid ? '✓' : (hasKey ? '!' : '○');
+      icon.dataset.state = valid ? 'ok' : (hasKey ? 'pending' : 'empty');
+      text.textContent = valid ? 'Clé API validée — IA fonctionnelle' : (hasKey ? 'Clé API présente mais non validée. Teste la connexion.' : 'Ajoute une clé API pour configurer cette IA.');
+      $d('[data-test]').disabled = !hasKey || busyTest;
+      $d('[data-delete]').textContent = selected in PROVIDERS ? 'Supprimer la clé API' : 'Supprimer l’IA';
+      $d('[data-rename]').disabled = selected in PROVIDERS;
+    }
+
+    function updateProviderNote() {
+      const providerId = $d('#uno-ai-provider').value;
+      const info = PROVIDERS[providerId];
+      $d('#uno-ai-provider-note').textContent = info
+        ? `Modèle conseillé : ${info.model}. ${info.help}`
+        : 'Saisis l’URL complète d’un endpoint compatible avec le format OpenAI Chat Completions.';
+    }
+
+    function loadProfile(id) {
+      const profile = profiles().find((p) => p.id === id);
+      if (!profile) return;
+      selected = profile.id;
+      keyWasValidated = Boolean(profile.valid && profile.apiKey);
+      currentAssistant = getAssistantSettings(selected);
+      $d('#uno-ai-settings-profile').value = selected;
+      $d('#uno-ai-name').value = profile.name || '';
+      $d('#uno-ai-provider').value = profile.provider || 'openai-compatible';
+      // Les quatre profils intégrés gardent leur fournisseur d'origine.
+      // Seuls les profils personnalisés peuvent changer de fournisseur.
+      $d('#uno-ai-provider').disabled = Object.prototype.hasOwnProperty.call(PROVIDERS, profile.id);
+      $d('#uno-ai-name').readOnly = Object.prototype.hasOwnProperty.call(PROVIDERS, profile.id);
+      $d('#uno-ai-model').value = profile.model || '';
+      $d('#uno-ai-endpoint').value = profile.endpoint || '';
+      $d('#uno-ai-key').value = profile.apiKey || '';
+      $d('#uno-ai-level').value = currentAssistant.level;
+      $d('#uno-ai-style').value = currentAssistant.style;
+      overlay.querySelectorAll('[data-assistant-setting]').forEach((input) => {
+        input.checked = Boolean(currentAssistant[input.dataset.assistantSetting]);
+      });
+      refreshModelList(profile);
+      updateProviderNote();
+      updateStatus();
+    }
+
+    function saveCurrent(showMessage = true) {
+      const cfg = collectProfile();
       if (!cfg.model || !cfg.endpoint) throw new Error('Le modèle et le point d’accès API sont obligatoires.');
       const all = profiles();
-      const index = all.findIndex((p) => p.id === selected);
+      const index = all.findIndex((profile) => profile.id === selected);
       if (index >= 0) all[index] = cfg;
       else all.push(cfg);
-      if (!saveProfiles(all)) throw new Error('Impossible d’enregistrer les paramètres dans ce navigateur (stockage indisponible).');
+      if (!saveProfiles(all)) throw new Error('Impossible d’enregistrer le profil dans ce navigateur.');
+      currentAssistant = collectAssistantSettings();
+      if (!saveAssistantSettings(selected, currentAssistant)) throw new Error('Impossible d’enregistrer les options de l’assistant dans ce navigateur.');
       localStorage.setItem(ACTIVE, selected);
       panelProfileId = selected;
       refreshProfileSelect();
-      const msg = $d('#uno-ai-test-result');
-      msg.textContent = 'Profil enregistré dans ce navigateur.';
-      msg.dataset.state = 'ok';
+      if (showMessage) {
+        const result = $d('#uno-ai-test-result');
+        result.textContent = 'Profil et options enregistrés dans ce navigateur.';
+        result.dataset.state = 'ok';
+      }
       return cfg;
     }
-    $d('#uno-ai-settings-profile').addEventListener('change', (e) => {
-      const cfg = collect();
-      const all = profiles();
-      const i = all.findIndex((p) => p.id === selected);
-      if (i >= 0) all[i] = cfg;
-      saveProfiles(all);
-      loadProfile(e.target.value);
+
+    function saveBeforeSwitch() {
+      try { saveCurrent(false); } catch (_) { /* un profil incomplet peut rester en cours d’édition */ }
+    }
+
+    $d('#uno-ai-settings-profile').addEventListener('change', (event) => {
+      saveBeforeSwitch();
+      loadProfile(event.target.value);
     });
-    $d('#uno-ai-provider').addEventListener('change', (e) => {
-      const p = PROVIDERS[e.target.value];
-      if (p && (!$d('#uno-ai-endpoint').value || Object.values(PROVIDERS).some((x) => x.endpoint === $d('#uno-ai-endpoint').value))) $d('#uno-ai-endpoint').value = p.endpoint;
-      if (p && (!$d('#uno-ai-model').value || Object.values(PROVIDERS).some((x) => x.model === $d('#uno-ai-model').value))) $d('#uno-ai-model').value = p.model;
+
+    $d('#uno-ai-provider').addEventListener('change', () => {
+      const providerId = $d('#uno-ai-provider').value;
+      const preset = PROVIDERS[providerId];
+      if (preset) {
+        const previous = profiles().find((p) => p.id === selected) || {};
+        if (!previous.endpoint || Object.values(PROVIDERS).some((item) => item.endpoint === previous.endpoint)) $d('#uno-ai-endpoint').value = preset.endpoint;
+        if (!previous.model || Object.values(PROVIDERS).some((item) => item.model === previous.model)) $d('#uno-ai-model').value = preset.model;
+      }
+      keyWasValidated = false;
       updateProviderNote();
+      updateStatus();
     });
-    $d('[data-save]').addEventListener('click', () => {
-      try { saveCurrent(); refreshProfileSelect(); renderMessages(); }
-      catch (error) { $d('#uno-ai-test-result').textContent = error.message; $d('#uno-ai-test-result').dataset.state = 'error'; }
+
+    ['#uno-ai-key', '#uno-ai-model', '#uno-ai-endpoint'].forEach((selector) => {
+      $d(selector).addEventListener('input', () => { keyWasValidated = false; updateStatus(); });
     });
-    $d('[data-test]').addEventListener('click', async () => {
-      let cfg;
-      try { cfg = saveCurrent(); }
-      catch (error) { $d('#uno-ai-test-result').textContent = error.message; $d('#uno-ai-test-result').dataset.state = 'error'; return; }
-      const result = $d('#uno-ai-test-result');
-      result.textContent = 'Test de connexion en cours…'; result.dataset.state = 'busy';
-      $d('[data-test]').disabled = true;
-      try {
-        const answer = await callProvider(cfg, [{ role: 'user', content: 'Réponds uniquement : Connexion UNO Studio réussie.' }], true);
-        result.textContent = `Connexion réussie : ${answer.slice(0, 180)}`;
-        result.dataset.state = 'ok';
-      } catch (error) {
-        result.textContent = `Échec : ${error.message}`;
-        result.dataset.state = 'error';
-      } finally { $d('[data-test]').disabled = false; }
+
+    $d('[data-reveal]').addEventListener('click', () => {
+      const input = $d('#uno-ai-key');
+      const reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      $d('[data-reveal]').textContent = reveal ? '◉' : '◎';
     });
-    $d('[data-add]').addEventListener('click', () => {
+
+    overlay.querySelectorAll('[data-tab]').forEach((tab) => tab.addEventListener('click', () => setTab(tab.dataset.tab)));
+
+    $d('[data-rename]').addEventListener('click', () => {
+      if (selected in PROVIDERS) return;
+      const newName = prompt('Nouveau nom du profil IA :', $d('#uno-ai-name').value);
+      if (newName === null) return;
+      if (!newName.trim()) { alert('Le nom du profil ne peut pas être vide.'); return; }
+      $d('#uno-ai-name').value = newName.trim();
+      updateStatus();
+    });
+
+    $d('[data-add-model]').addEventListener('click', () => {
+      const value = prompt('Identifiant du modèle API :', $d('#uno-ai-model').value);
+      if (!value || !value.trim()) return;
+      const profile = collectProfile();
+      const models = Array.isArray(profile.models) ? profile.models.slice() : [];
+      if (!models.some((item) => (typeof item === 'string' ? item : item.id) === value.trim())) models.push({ label: value.trim(), id: value.trim() });
+      profile.models = models;
       const all = profiles();
-      const id = 'custom-' + Date.now().toString(36);
-      all.push({ id, name: 'Nouvelle IA', provider: 'openai-compatible', model: '', endpoint: '', apiKey: '' });
+      const index = all.findIndex((item) => item.id === selected);
+      if (index >= 0) all[index] = profile;
       saveProfiles(all);
-      const option = document.createElement('option'); option.value = id; option.textContent = 'Nouvelle IA';
+      $d('#uno-ai-model').value = value.trim();
+      refreshModelList(profile);
+      keyWasValidated = false;
+      updateStatus();
+    });
+
+    $d('[data-add]').addEventListener('click', () => {
+      const newName = prompt('Nom du nouveau profil IA :', 'Mon IA');
+      if (newName === null || !newName.trim()) return;
+      const providerId = prompt('Fournisseur : openai, gemini, claude, mistral ou openai-compatible', 'openai-compatible') || 'openai-compatible';
+      const validProvider = PROVIDERS[providerId] ? providerId : 'openai-compatible';
+      const preset = PROVIDERS[validProvider] || {};
+      const id = 'custom-' + Date.now().toString(36);
+      const all = profiles();
+      all.push({ id, name: newName.trim(), provider: validProvider, model: preset.model || '', endpoint: preset.endpoint || '', apiKey: '', models: [], valid: false });
+      saveProfiles(all);
+      const option = document.createElement('option'); option.value = id; option.textContent = newName.trim();
       $d('#uno-ai-settings-profile').appendChild(option);
-      $d('#uno-ai-settings-profile').value = id;
       loadProfile(id);
     });
+
     $d('[data-delete]').addEventListener('click', () => {
-      if (PROVIDERS[selected]) { $d('#uno-ai-test-result').textContent = 'Les quatre profils intégrés ne peuvent pas être supprimés. Tu peux simplement vider leur clé API.'; $d('#uno-ai-test-result').dataset.state = 'error'; return; }
-      if (!confirm('Supprimer ce profil IA et son historique local ?')) return;
+      if (selected in PROVIDERS) {
+        if (!confirm(`Supprimer la clé API de ${$d('#uno-ai-name').value || selected} ?`)) return;
+        $d('#uno-ai-key').value = '';
+        keyWasValidated = false;
+        updateStatus();
+        return;
+      }
+      if (!confirm(`Supprimer le profil « ${$d('#uno-ai-name').value} » et son historique local ?`)) return;
       const all = profiles().filter((p) => p.id !== selected);
       saveProfiles(all);
       localStorage.removeItem(HISTORY_PREFIX + selected);
-      selected = all[0].id;
-      $d('#uno-ai-settings-profile').innerHTML = all.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
-      $d('#uno-ai-settings-profile').value = selected;
-      loadProfile(selected);
+      localStorage.removeItem(SESSION_PREFIX + selected);
+      localStorage.removeItem(ASSISTANT_SETTINGS_PREFIX + selected);
+      if (!all.length) {
+        const base = DEFAULTS.map((p) => ({ ...p }));
+        saveProfiles(base);
+        $d('#uno-ai-settings-profile').innerHTML = base.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+        loadProfile(base[0].id);
+      } else {
+        $d('#uno-ai-settings-profile').innerHTML = all.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+        loadProfile(all[0].id);
+      }
     });
-    const close = () => overlay.remove();
+
+    $d('[data-test]').addEventListener('click', async () => {
+      let cfg;
+      try { cfg = saveCurrent(false); }
+      catch (error) { $d('#uno-ai-test-result').textContent = error.message; $d('#uno-ai-test-result').dataset.state = 'error'; return; }
+      const result = $d('#uno-ai-test-result');
+      result.textContent = 'Test de connexion en cours…'; result.dataset.state = 'busy';
+      busyTest = true; updateStatus();
+      $d('[data-test]').textContent = 'Vérification…';
+      try {
+        const answer = await callProvider(cfg, [{ role: 'user', content: 'Réponds uniquement : Connexion UNO Studio réussie.' }], true);
+        cfg.valid = true; keyWasValidated = true;
+        const all = profiles(); const index = all.findIndex((p) => p.id === selected);
+        if (index >= 0) all[index] = cfg;
+        saveProfiles(all);
+        result.textContent = `Connexion réussie : ${answer.slice(0, 160)}`; result.dataset.state = 'ok';
+      } catch (error) {
+        keyWasValidated = false;
+        result.textContent = `Échec : ${error.message}`; result.dataset.state = 'error';
+      } finally {
+        busyTest = false; $d('[data-test]').textContent = 'Tester la connexion'; updateStatus();
+      }
+    });
+
+    $d('[data-mic-test]').addEventListener('click', async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+        $d('#uno-ai-test-result').textContent = 'Microphone accessible.';
+        $d('#uno-ai-test-result').dataset.state = 'ok';
+      } catch (error) {
+        $d('#uno-ai-test-result').textContent = `Microphone indisponible : ${error.message || error.name}`;
+        $d('#uno-ai-test-result').dataset.state = 'error';
+      }
+    });
+
+    $d('[data-voice-test]').addEventListener('click', () => {
+      if (!('speechSynthesis' in root)) { $d('#uno-ai-test-result').textContent = 'Synthèse vocale non disponible dans ce navigateur.'; return; }
+      const utterance = new SpeechSynthesisUtterance('Ceci est un test de lecture vocale UNO Studio.');
+      utterance.lang = 'fr-FR'; speechSynthesis.cancel(); speechSynthesis.speak(utterance);
+      $d('#uno-ai-test-result').textContent = 'Lecture vocale lancée.'; $d('#uno-ai-test-result').dataset.state = 'ok';
+    });
+
+    $d('[data-save]').addEventListener('click', () => {
+      try {
+        const cfg = saveCurrent(true);
+        refreshProfileSelect(); renderMessages(); syncContextChecks();
+        $d('#uno-ai-settings-profile').value = cfg.id;
+      } catch (error) {
+        $d('#uno-ai-test-result').textContent = error.message;
+        $d('#uno-ai-test-result').dataset.state = 'error';
+      }
+    });
+
+    const close = () => {
+      try { saveCurrent(false); } catch (_) {}
+      overlay.remove();
+      document.removeEventListener('keydown', keyHandler);
+    };
     $d('[data-close]').addEventListener('click', close);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
-    const keyHandler = (e) => { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', keyHandler); } };
+    const keyHandler = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', keyHandler);
-    updateProviderNote();
+    loadProfile(selected);
+    setTab('key');
   }
 
   function openPanel() { showPanel(true); }
@@ -764,7 +1135,8 @@
     analyzeProgram,
     applyProposal,
     ask: (prompt, context) => sendMessage(prompt, context),
-    resetConversation: () => { const id = panelProfileId || activeId(); putHistory(id, []); renderMessages(); },
+    resetConversation: startNewDiscussion,
+    openHistory,
     profiles: () => profiles().map(({ apiKey, ...p }) => p)
   };
 })(window);
