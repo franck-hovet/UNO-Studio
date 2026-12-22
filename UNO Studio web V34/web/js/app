@@ -563,7 +563,7 @@
     if ('broche' in n.p) sp.push(['Changer de broche…', () => askParam(n, 'broche', 'Broche', 'Numéro / nom de broche :')]);
     it.push(...sp); if (sp.length) it.push('-');
     it.push(['Modifier le bloc…', editSelected], ['Dupliquer' + (multi ? ` la sélection (${sel.length})` : ''), duplicateSelected],
-      ['Expliquer ce bloc avec l’IA (connecteur IA)', () => window.UnoConnectors.require('ai', missingConnector)], '-',
+      ['Expliquer ce bloc avec l’IA', () => window.UnoAI ? window.UnoAI.explainSelected() : info('Assistant IA', 'Le module Assistant IA est indisponible.')], '-',
       [multi ? `Supprimer les ${sel.length} blocs…` : 'Supprimer…', async () => { if (!S.prefs.confirm_delete || await ask('Supprimer', multi ? `Supprimer les ${sel.length} blocs sélectionnés ?` : `Supprimer « ${n.title} » ?`)) { (multi ? sel : [n]).forEach((m) => editor.removeNode(m)); showProperties(null); generate(); saveHistory(); status('Bloc(s) supprimé(s).'); } }]);
     menu(x, y, it);
   }
@@ -909,7 +909,7 @@
     ['undo', 'Annuler', 'Ctrl+Z', undo], ['redo', 'Rétablir', 'Ctrl+Y', redo], ['redo2', 'Rétablir (touche alternative)', 'Ctrl+Shift+Z', redo], ['compile', 'Compiler / vérifier le programme', 'F5', compile], ['upload', 'Téléverser sur la carte', 'Ctrl+U', upload],
     ['panel', 'Afficher / masquer le panneau de droite', 'Ctrl+B', toggleRight], ['guide', 'Ouvrir l’aide', 'F1', openHelp], ['find', 'Rechercher un bloc', 'Ctrl+F', () => { $('#lib-search').focus(); $('#lib-search').select(); }],
     ['fit', 'Adapter la vue au logigramme', 'Ctrl+0', () => editor.fitAll()], ['selall', 'Sélectionner tous les blocs', 'Ctrl+Shift+A', selectAll], ['dup', 'Dupliquer la sélection', 'Ctrl+D', duplicateSelected], ['align', 'Aligner les blocs sélectionnés', 'Ctrl+L', align],
-    ['copycode', 'Copier le code Arduino généré', 'Ctrl+Shift+C', copyCode], ['ai', 'Ouvrir / fermer l’assistant IA', 'Ctrl+I', toggleAI], ['ainew', 'Nouvelle discussion avec l’IA', 'Ctrl+Shift+N', () => window.UnoConnectors.require('ai', missingConnector)], ['fullscreen', 'Plein écran (sans barre Windows)', 'F11', toggleFullscreen], ['schematic', 'Schéma électronique : ouvrir le générateur', 'Ctrl+Shift+E', openSchematic]];
+    ['copycode', 'Copier le code Arduino généré', 'Ctrl+Shift+C', copyCode], ['ai', 'Ouvrir / fermer l’assistant IA', 'Ctrl+I', toggleAI], ['ainew', 'Nouvelle discussion avec l’IA', 'Ctrl+Shift+N', () => { window.UnoAI?.openPanel(); window.UnoAI?.resetConversation(); }], ['fullscreen', 'Plein écran (sans barre Windows)', 'F11', toggleFullscreen], ['schematic', 'Schéma électronique : ouvrir le générateur', 'Ctrl+Shift+E', openSchematic]];
   function combo(e) { const p = []; if (e.ctrlKey || e.metaKey) p.push('Ctrl'); if (e.altKey) p.push('Alt'); if (e.shiftKey) p.push('Shift'); let k = e.key; if (['Control', 'Shift', 'Alt', 'Meta'].includes(k)) return ''; if (k.length === 1) k = k.toUpperCase(); p.push(k); return p.join('+'); }
   document.addEventListener('keydown', (e) => {
     if (!overlay.hidden) return; const c = combo(e); if (!c) return; const custom = S.prefs.shortcuts || {};
@@ -975,12 +975,20 @@
   }
   function toggleLib() { document.body.classList.toggle('lib-hidden'); status(document.body.classList.contains('lib-hidden') ? 'Bibliothèque masquée.' : 'Bibliothèque affichée.'); }
   function toggleAI() {
-    const ai = $('#right-ai'), inf = $('#right-info'), on = ai.hidden; if (on) { document.body.classList.remove('right-hidden'); }
-    ai.hidden = !on; inf.hidden = on;
-    if (on) { const i = window.UnoConnectors.INFO.ai; ai.innerHTML = `<div class="props-head"><button class="sq lg" id="ai-back" title="Revenir aux propriétés">${window.UnoIcons.svg('sparkle', { size: 19 })}</button><div class="panel-title right">${window.UnoIcons.svg('sparkle', { size: 16 })}<span>ASSISTANT IA</span></div></div><div class="dlg" style="border:1px solid var(--field-line)"><div class="note">L’interface de l’assistant est conservée ici, mais la connexion aux services IA est à brancher : <b>${esc(i.label)}</b>.<br>Documentation : <code>${esc(i.doc)}</code></div><div class="muted">Le contexte du projet (code généré, bloc sélectionné) est prêt à être transmis au connecteur.</div></div>`; $('#ai-back').onclick = toggleAI; }
+    if (window.UnoAI && typeof window.UnoAI.togglePanel === 'function') {
+      window.UnoAI.togglePanel();
+      return;
+    }
+    info('Assistant IA', 'Le module Assistant IA n’a pas été chargé. Vérifie que le fichier web/js/ai.js est présent et référencé dans index.html.');
   }
 
-  function openSchematic() { info('Schéma électronique', 'Le générateur de schéma et le simulateur de V34 (V34SchematicDialog, traducteur C++ → simulation) ne sont pas encore convertis dans la version web.\n\nIls figurent dans la liste « Restant à convertir » du README.'); }
+  function openSchematic() {
+    if (window.UnoSchematic && typeof window.UnoSchematic.open === 'function') {
+      window.UnoSchematic.open();
+      return;
+    }
+    info('Schéma électronique', 'Le module de schéma n’a pas été chargé. Vérifie que le fichier web/js/schematic.js est présent et référencé dans index.html.');
+  }
   function fsIcon(on) { const c = S.light ? '#334155' : '#cbd5e1', a = 4, b = 28; const seg = on ? [[a + 9, a + 9, -1, -1], [b - 9, a + 9, 1, -1], [a + 9, b - 9, -1, 1], [b - 9, b - 9, 1, 1]] : [[a, a, 1, 1], [b, a, -1, 1], [a, b, 1, -1], [b, b, -1, -1]]; const L = on ? 8 : 9; return `<svg viewBox="0 0 32 32" width="15" height="15" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${seg.map(([x, y, dx, dy]) => `<path d="M${x + L * dx} ${y}H${x}V${y + L * dy}"/>`).join('')}</svg>`; }
   function toggleFullscreen() { const on = !document.fullscreenElement; (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => status('Plein écran refusé par le navigateur.')); status(on ? 'Plein écran activé — F11 ou le bouton en bas à droite pour quitter.' : 'Plein écran désactivé.'); }
   document.addEventListener('fullscreenchange', () => { $('#btn-fullscreen').innerHTML = fsIcon(!!document.fullscreenElement); $('#btn-fullscreen').title = document.fullscreenElement ? 'Quitter le plein écran (F11)' : 'Plein écran (F11)'; });
