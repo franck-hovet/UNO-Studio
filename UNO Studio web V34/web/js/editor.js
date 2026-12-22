@@ -42,6 +42,9 @@
     if (k === 'rfid') return `SS ${G('ss', '10')} • RST ${G('rst', '9')}`;
     if (k === 'rtc_ds1307') return `I2C ${G('adresse', '0x68')}`;
     if (k === 'lcd1602') return `RS D${G('rs', '12')} • E D${G('e', '11')} • D4-D7 ${G('d4', '5')},${G('d5', '4')},${G('d6', '3')},${G('d7', '2')} • ${G('texte', 'Bonjour !')}`;
+    if (k === 'lcd595') return `74HC595 • DS D${G('ds', '4')} • CLK D${G('shcp', '5')} • LATCH D${G('stcp', '6')} • ${G('texte', 'Bonjour !')}`;
+    if (k === 'stop_program') return 'Arrête le programme jusqu’au prochain redémarrage';
+    if (k === 'restart_program') return String(G('type', 'Recommencer la boucle'));
     if (k === 'max7219') return `DIN ${G('din', '11')} • CS ${G('cs', '10')}`;
     if (k === 'sevenseg1') return `Chiffre ${G('chiffre', '8')}`;
     if (k === 'sevenseg4') return `Nombre ${G('nombre', '1234')}`;
