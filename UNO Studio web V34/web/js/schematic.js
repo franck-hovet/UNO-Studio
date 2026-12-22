@@ -150,6 +150,9 @@
   let rootEl = null;
   let currentStyle = 'electric';
   let currentUnits = [];
+  const stagedPins = new Map();
+  let isDirty = false;
+  let simSpeed = '1';
 
   function pinY(pin, height) {
     if (pin === '5V') return height - 68;
@@ -165,8 +168,36 @@
     return COLORS[(Number.isFinite(n) ? n : 0) % COLORS.length];
   }
 
+  function componentGlyph(type, ink, sub) {
+    const line = `stroke="${ink}" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+    const muted = `stroke="${sub}" stroke-width="1.2" fill="none"`;
+    const shell = `<rect x="0" y="0" width="45" height="27" rx="5" fill="${currentStyle === 'electric' ? '#e2e8f0' : '#334155'}" stroke="${sub}" stroke-width=".8"/>`;
+    const symbols = {
+      led: `<path d="M7 13h8m0-7v14m0-14 12 7-12 7" ${line}/><path d="M25 5l5-4m-2 8 6-4" ${muted}/><path d="M25 22l5 4" ${muted}/><path d="M7 9v8" ${muted}/>`,
+      button: `<path d="M5 18h10l10-9m0 0h9m-18 9v-5" ${line}/><circle cx="5" cy="18" r="2" fill="${sub}"/>`,
+      pot: `<path d="M5 18l5-9 5 9 5-9 5 9 5-9" ${line}/><path d="M21 3l-2 5m2-5 3 3" ${muted}/>`,
+      tilt: `<path d="M7 18h10l8-8" ${line}/><circle cx="26" cy="9" r="2.5" fill="${sub}"/>`,
+      sonar: `<circle cx="13" cy="13" r="7" ${line}/><circle cx="31" cy="13" r="7" ${line}/><path d="M13 2v3m18-3v3" ${muted}/>`,
+      dht: `<rect x="13" y="5" width="19" height="17" rx="4" ${line}/><path d="M18 10h9m-9 5h9" ${muted}/>`,
+      servo: `<circle cx="22" cy="14" r="8" ${line}/><path d="M22 14L31 5" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round"/>`,
+      lcd: `<rect x="5" y="5" width="35" height="17" rx="2" fill="#a3e635" stroke="#365314"/><path d="M9 10h27M9 16h27" stroke="#365314" stroke-width="1.2"/>`,
+      rgb: `<circle cx="11" cy="14" r="5" fill="#ef4444"/><circle cx="23" cy="14" r="5" fill="#22c55e"/><circle cx="35" cy="14" r="5" fill="#3b82f6"/>`,
+      buzzer: `<path d="M7 10h7l8-5v17l-8-5H7z" ${line}/><path d="M26 9q7 5 0 10m4-14q11 9 0 18" ${muted}/>`,
+      relay: `<rect x="5" y="5" width="35" height="17" rx="3" ${line}/><path d="M10 14h7l5-5 6 10 5-5h3" ${muted}/>`,
+      motor: `<circle cx="22" cy="13" r="9" ${line}/><text x="22" y="17" text-anchor="middle" fill="${ink}" font-size="11" font-weight="700">M</text>`,
+      stepper: `<circle cx="22" cy="13" r="9" ${line}/><circle cx="22" cy="13" r="4" ${muted}/><path d="M22 4v-3m9 12h3m-12 9v3m-9-12H4" ${muted}/>`,
+      joystick: `<circle cx="22" cy="13" r="9" ${line}/><circle cx="22" cy="13" r="3" fill="${sub}"/>`,
+      encoder: `<circle cx="22" cy="13" r="9" ${line}/><path d="M22 13l5-6" stroke="#ef4444" stroke-width="2"/>`,
+      seg7: `<path d="M13 5h17l-2 3H15zM12 12h17l-2 3H14zM11 19h17l-2 3H13z" fill="#ef4444" opacity=".8"/>`,
+      seg4: `<rect x="6" y="5" width="7" height="17" rx="1" ${line}/><rect x="17" y="5" width="7" height="17" rx="1" ${line}/><rect x="28" y="5" width="7" height="17" rx="1" ${line}/>`,
+      max7219: `<rect x="7" y="4" width="31" height="19" rx="3" ${line}/><text x="22" y="17" text-anchor="middle" fill="#ef4444" font-size="10" font-weight="700">8.8</text>`,
+      stepper: `<circle cx="22" cy="13" r="9" ${line}/><path d="M22 13l0-7" stroke="#ef4444" stroke-width="2"/>`
+    };
+    return shell + (symbols[type] || `<rect x="5" y="4" width="35" height="19" rx="4" ${line}/><path d="M10 10h25m-25 7h25" ${muted}/>`);
+  }
+
   function renderSVG(units) {
-    const rowHeights = units.map((u) => Math.max(100, 54 + u.terms.length * 25));
+    const rowHeights = units.map((u) => Math.max(100, 100 + Math.max(0, u.terms.length - 1) * 25));
     const total = rowHeights.reduce((a,b) => a+b, 0) + Math.max(0, units.length - 1) * 24;
     const height = Math.max(470, total + 110);
     const boardTop = 34, boardBottom = height - 25;
@@ -176,7 +207,7 @@
 
     units.forEach((unit, index) => {
       const h = rowHeights[index];
-      const terminalYs = unit.terms.map((t, i) => cardY + 45 + i * 25);
+      const terminalYs = unit.terms.map((t, i) => cardY + 83 + i * 25);
       unit.terms.forEach((term, i) => {
         if (!term.pin) return;
         const sx = pinX(term.pin), sy = pinY(term.pin, height), ex = 570, ey = terminalYs[i];
@@ -192,7 +223,8 @@
         const col = t.role === 'vcc' ? '#ef4444' : t.role === 'gnd' ? '#64748b' : (t.pin ? pinColor(t.pin) : '#ef4444');
         return `<circle cx="0" cy="${y-4}" r="4" fill="${col}"/><text x="14" y="${y}" fill="${ink}" font-size="12">${esc(t.label)}</text><text x="258" y="${y}" text-anchor="end" fill="${sub}" font-size="11">${esc(t.role === 'vcc' ? '+5 V' : t.role === 'gnd' ? 'GND' : displayPin(t.pin))}</text>`;
       }).join('');
-      cards.push(`<g transform="translate(570 ${cardY})"><rect x="0" y="0" width="310" height="${h}" rx="12" fill="${fill}" stroke="${unit.inferred ? '#64748b' : '#3b82f6'}" stroke-width="1.7"/><text x="14" y="23" fill="${ink}" font-size="13" font-weight="700">${esc(unit.title)}</text><g transform="translate(13 39)">${terminalText}</g>${unit.inferred ? `<text x="296" y="23" text-anchor="end" fill="${sub}" font-size="9">CODE</text>` : ''}</g>`);
+      const glyph = componentGlyph(unit.type, ink, sub);
+      cards.push(`<g transform="translate(570 ${cardY})"><rect x="0" y="0" width="310" height="${h}" rx="12" fill="${fill}" stroke="${unit.inferred ? '#64748b' : '#3b82f6'}" stroke-width="1.7"/><text x="14" y="23" fill="${ink}" font-size="13" font-weight="700">${esc(unit.title)}</text><g transform="translate(258 5)">${glyph}</g><g transform="translate(13 39)">${terminalText}</g>${unit.inferred ? `<text x="296" y="23" text-anchor="end" fill="${sub}" font-size="9">CODE</text>` : ''}</g>`);
       cardY += h + 24;
     });
 
@@ -200,12 +232,210 @@
     const analogPins = ANALOG.map((p, i) => `<g><circle cx="300" cy="${103+i*29}" r="4" fill="${pinColor(p)}"/><text x="287" y="${107+i*29}" text-anchor="end" fill="#e2e8f0" font-size="10">${p}</text></g>`).join('');
     const powerPins = `<g><circle cx="300" cy="${height-68}" r="4" fill="#ef4444"/><text x="287" y="${height-64}" text-anchor="end" fill="#e2e8f0" font-size="10">5V</text><circle cx="300" cy="${height-38}" r="4" fill="#94a3b8"/><text x="287" y="${height-34}" text-anchor="end" fill="#e2e8f0" font-size="10">GND</text></g>`;
     const board = `<g><rect x="20" y="${boardTop}" width="300" height="${boardBottom-boardTop}" rx="16" fill="#163c35" stroke="#4b8f79" stroke-width="2"/><rect x="75" y="${boardTop+22}" width="190" height="${boardBottom-boardTop-44}" rx="10" fill="#1f2937" stroke="#64748b"/><text x="170" y="${boardTop+48}" text-anchor="middle" fill="#f8fafc" font-size="17" font-weight="700">ARDUINO</text><text x="170" y="${boardTop+70}" text-anchor="middle" fill="#94a3b8" font-size="12">UNO R3</text><rect x="120" y="${boardTop+95}" width="100" height="65" rx="5" fill="#0b1220" stroke="#64748b"/><text x="170" y="${boardTop+132}" text-anchor="middle" fill="#cbd5e1" font-size="11">ATmega328P</text><text x="34" y="${boardTop+86}" fill="#cbd5e1" font-size="9">NUMÉRIQUE</text><text x="287" y="${boardTop+86}" text-anchor="end" fill="#cbd5e1" font-size="9">ANALOGIQUE</text>${digitalPins}${analogPins}${powerPins}<text x="170" y="${boardBottom-10}" text-anchor="middle" fill="#cbd5e1" font-size="10">DESSIN FONCTIONNEL · NON À L'ÉCHELLE</text></g>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 ${height}" role="img" aria-label="Schéma Arduino UNO généré depuis les blocs">${currentStyle === 'electric' ? '<rect width="920" height="100%" fill="#f1f5f9"/>' : '<rect width="920" height="100%" fill="#0b1220"/>'}${board}${wires.join('')}${cards.join('')}</svg>`;
+    const bg = currentStyle === 'electric' ? '#fbfaf5' : '#e3ebf6';
+    const grid = currentStyle === 'electric' ? '#e5e1d3' : '#d3deec';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 ${height}" role="img" aria-label="Schéma Arduino UNO généré depuis les blocs"><defs><pattern id="uno-schem-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="${grid}" stroke-width="1"/></pattern></defs><rect width="920" height="${height}" fill="${bg}"/><rect width="920" height="${height}" fill="url(#uno-schem-grid)"/>${board}${wires.join('')}${cards.join('')}</svg>`;
+  }
+
+  function stagedKey(ui, ti) { return `${ui}:${ti}`; }
+
+  function applyStagedToUnits(units) {
+    units.forEach((unit, ui) => unit.terms.forEach((term, ti) => {
+      const key = stagedKey(ui, ti);
+      if (stagedPins.has(key)) term.pin = stagedPins.get(key);
+    }));
+    return units;
   }
 
   function renderEditors(units) {
-    const options = ['<option value="">— Non affectée —</option>', ...ALL_PINS.map((pin) => `<option value="${esc(pin)}">${esc(displayPin(pin))}</option>`)].join('');
-    return units.map((u, ui) => `<section class="uno-schematic-unit"><header><b>${esc(u.title)}</b><span>${u.inferred ? 'Déduit du code' : esc(u.kind)}</span></header><div class="uno-schematic-term-grid">${u.terms.map((t, ti) => `<label><span>${esc(t.label)}</span>${t.role === 'sig' && t.key && !t.fixed && u.node ? `<select data-unit="${ui}" data-term="${ti}">${options}</select>` : `<output>${esc(t.role === 'vcc' ? '+5 V' : t.role === 'gnd' ? 'GND' : displayPin(t.pin))}</output>`}</label>`).join('')}</div></section>`).join('');
+    const options = [
+      '<option value="">— Non affectée —</option>',
+      ...ALL_PINS.map((pin) => `<option value="${esc(pin)}">${esc(displayPin(pin))}</option>`)
+    ].join('');
+
+    if (!units.length) {
+      return '<div class="v38-schem-empty-side">Aucun composant à régler. Ajoute des blocs de capteurs, d’entrées ou de sorties dans l’organigramme.</div>';
+    }
+
+    return units.map((unit, ui) => `
+      <section class="uno-schematic-unit v38-schem-unit">
+        <header>
+          <b>${esc(unit.title)}</b>
+          <span>${unit.inferred ? 'CODE' : esc(unit.kind)}</span>
+        </header>
+        <div class="uno-schematic-term-grid">
+          ${unit.terms.map((term, ti) => `
+            <label>
+              <span>${esc(term.label)}</span>
+              ${term.role === 'sig' && term.key && !term.fixed && unit.node
+                ? `<select data-unit="${ui}" data-term="${ti}">${options}</select>`
+                : `<output>${esc(term.role === 'vcc' ? '+5 V' : term.role === 'gnd' ? 'GND' : displayPin(term.pin))}</output>`}
+            </label>
+          `).join('')}
+        </div>
+      </section>
+    `).join('');
+  }
+
+  function projectName() {
+    return $('#project-name')?.value?.trim() || 'Mon projet';
+  }
+
+  function updateHint(diag, units) {
+    const hint = $('#uno-schem-hint', rootEl);
+    if (!hint) return;
+    const missing = diag.problems.filter((p) => p.type === 'warn').length;
+    const conflicts = diag.problems.filter((p) => p.type === 'error').length;
+    const state = isDirty ? 'Modifications en attente : clique sur « Appliquer au projet » pour mettre à jour les blocs et le code.'
+      : conflicts ? `${conflicts} conflit(s) de broche détecté(s). Vérifie les affectations avant le téléversement.`
+      : missing ? `${missing} borne(s) de signal non affectée(s).`
+      : 'Schéma généré à partir des blocs et du code Arduino du projet.';
+    hint.textContent = `${units.length} composant(s) détecté(s). ${state}`;
+    hint.dataset.state = isDirty || diag.problems.length ? 'warning' : 'ok';
+  }
+
+  function render() {
+    if (!rootEl) return;
+
+    currentUnits = applyStagedToUnits(collectUnits());
+    const diag = diagnostics(currentUnits);
+
+    const diagram = $('#uno-schematic-diagram', rootEl);
+    const editors = $('#uno-schematic-editors', rootEl);
+    const problems = $('#uno-schematic-diagnostics', rootEl);
+
+    diagram.innerHTML = currentUnits.length
+      ? renderSVG(currentUnits)
+      : '<div class="uno-schematic-empty"><strong>Aucun composant électronique détecté</strong><span>Ajoute des blocs (LED, capteurs, écran…) ou du code utilisant digitalWrite, analogRead, etc.</span></div>';
+
+    editors.innerHTML = renderEditors(currentUnits);
+
+    for (const select of rootEl.querySelectorAll('select[data-unit]')) {
+      const unit = currentUnits[Number(select.dataset.unit)];
+      const term = unit?.terms[Number(select.dataset.term)];
+      select.value = term?.pin || '';
+    }
+
+    if (!diag.problems.length) {
+      problems.innerHTML = '<div class="uno-schematic-ok">✓ Aucun conflit détecté parmi les broches connues.</div>';
+    } else {
+      problems.innerHTML = `
+        <div class="uno-schematic-problems">
+          <b>${diag.problems.length} point(s) à vérifier</b>
+          ${diag.problems.map((problem) => `
+            <div class="${problem.type}">${problem.type === 'error' ? '⚠' : '•'} ${esc(problem.text)}</div>
+          `).join('')}
+        </div>`;
+    }
+
+    const componentCount = $('#uno-schem-count', rootEl);
+    const status = $('#uno-schem-simulation-status', rootEl);
+    const applyButton = $('[data-apply]', rootEl);
+    if (componentCount) componentCount.textContent = String(currentUnits.length);
+    if (status) status.textContent = isDirty ? 'Modifications en attente' : (diag.problems.length ? 'Vérifications nécessaires' : 'Schéma prêt');
+    if (applyButton) applyButton.disabled = !isDirty;
+    updateHint(diag, currentUnits);
+  }
+
+  function setStyle(style) {
+    currentStyle = style;
+    const state = studio();
+    const value = style === 'electric' ? 'Électricien' : 'Visuel';
+    if (state?.S?.prefs) {
+      state.S.prefs.schema_style = value;
+      try {
+        const prefs = JSON.parse(localStorage.getItem('uno.prefs') || '{}');
+        prefs.schema_style = value;
+        localStorage.setItem('uno.prefs', JSON.stringify(prefs));
+      } catch (_) {}
+    }
+    const button = $('[data-style]', rootEl);
+    if (button) button.textContent = style === 'electric' ? '◐  Électricien ▸' : '◐  Visuel ▸';
+    render();
+  }
+
+  function regenerate() {
+    if (isDirty && !confirm('Tes modifications de broches non appliquées seront perdues. Régénérer le schéma depuis le projet ?')) return;
+    stagedPins.clear();
+    isDirty = false;
+    try { studio()?.generate?.(); } catch (_) {}
+    render();
+  }
+
+  function applyToProject() {
+    if (!isDirty) return;
+    const state = studio();
+    const applied = [];
+
+    for (const [key, value] of stagedPins.entries()) {
+      const [uiText, tiText] = key.split(':');
+      const unit = currentUnits[Number(uiText)];
+      const term = unit?.terms[Number(tiText)];
+      if (!unit?.node || !term?.key || term.fixed) continue;
+      if (!unit.node.p || typeof unit.node.p !== 'object') unit.node.p = {};
+      unit.node.p[term.key] = value;
+      if (!applied.includes(unit.node)) applied.push(unit.node);
+    }
+
+    try {
+      for (const node of applied) state.editor.refreshNode(node);
+      if (typeof state.editor._changed === 'function') state.editor._changed();
+      else state.generate?.();
+      stagedPins.clear();
+      isDirty = false;
+      state.generate?.();
+      state.S.dirty = true;
+      state.editor.updateWires?.();
+      render();
+      const hint = $('#uno-schem-hint', rootEl);
+      if (hint) hint.textContent = '✓ Modifications appliquées aux blocs. Le code Arduino a été régénéré.';
+    } catch (error) {
+      console.error('Application des broches impossible :', error);
+      alert('Impossible d’appliquer les modifications au projet : ' + (error.message || error));
+    }
+  }
+
+  function fitDiagram() {
+    const viewport = $('#uno-schematic-diagram', rootEl);
+    if (!viewport) return;
+    viewport.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+    const svg = $('svg', viewport);
+    if (svg) {
+      svg.style.width = '100%';
+      svg.style.height = 'auto';
+    }
+  }
+
+  function exportPNG() {
+    const svg = $('#uno-schematic-diagram svg', rootEl);
+    if (!svg) { alert('Aucun schéma à exporter.'); return; }
+    const markup = new XMLSerializer().serializeToString(svg);
+    const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const image = new Image();
+    image.onload = () => {
+      const viewBox = (svg.getAttribute('viewBox') || '0 0 920 600').split(/\s+/).map(Number);
+      const width = Math.max(920, viewBox[2] || 920);
+      const height = Math.max(470, viewBox[3] || 600);
+      const canvas = document.createElement('canvas');
+      canvas.width = width * 2;
+      canvas.height = height * 2;
+      const context = canvas.getContext('2d');
+      context.scale(2, 2);
+      context.drawImage(image, 0, 0, width, height);
+      canvas.toBlob((png) => {
+        if (!png) { alert('Impossible de créer le PNG.'); URL.revokeObjectURL(url); return; }
+        const pngUrl = URL.createObjectURL(png);
+        const a = document.createElement('a');
+        a.href = pngUrl;
+        a.download = 'UNO-Studio-schema-electronique.png';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(pngUrl), 1500);
+        URL.revokeObjectURL(url);
+      }, 'image/png');
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); alert('Le schéma ne peut pas être converti en PNG dans ce navigateur.'); };
+    image.src = url;
   }
 
   function open() {
@@ -213,122 +443,127 @@
       alert('L’éditeur UNO Studio n’est pas encore initialisé. Recharge la page puis réessaie.');
       return;
     }
+
     close();
+    stagedPins.clear();
+    isDirty = false;
+
     const savedStyle = String(studio()?.S?.prefs?.schema_style || 'Électricien').toLowerCase();
     currentStyle = savedStyle.startsWith('él') || savedStyle.startsWith('elec') ? 'electric' : 'visual';
     currentUnits = collectUnits();
-    const diag = diagnostics(currentUnits);
+
     rootEl = document.createElement('div');
     rootEl.className = 'uno-feature-overlay uno-schematic-overlay';
     rootEl.innerHTML = `
-      <section class="uno-feature-dialog uno-schematic-dialog" role="dialog" aria-modal="true" aria-label="Générateur de schéma électronique">
-        <header><div><h2>Générateur de schéma électronique</h2><p>Schéma construit depuis les blocs et le code Arduino du projet.</p></div><button type="button" class="sq" data-close aria-label="Fermer">×</button></header>
-        <div class="uno-schematic-toolbar">
-          <label>Style<select id="uno-schematic-style"><option value="electric">Électricien</option><option value="visual">Visuel</option></select></label>
-          <button type="button" data-refresh>Actualiser depuis le projet</button>
-          <button type="button" data-export>Exporter SVG</button>
-          <button type="button" data-ai>Analyser le câblage avec l’IA</button>
+      <section class="uno-feature-dialog uno-schematic-dialog v38-schematic-dialog" role="dialog" aria-modal="true" aria-label="Schéma électronique">
+        <header class="v38-schematic-heading">
+          <div class="v38-schematic-heading-icon">${root.UnoIcons?.svg('bolt', { size: 20 }) || '⚡'}</div>
+          <div class="v38-schematic-heading-copy">
+            <h2>Schéma électronique — ${esc(projectName())}</h2>
+            <p>Génération depuis les blocs et le code Arduino · Arduino UNO</p>
+          </div>
+          <button type="button" class="v38-feature-close" data-close aria-label="Fermer" title="Fermer">×</button>
+        </header>
+        <div class="uno-schematic-toolbar v38-schematic-toolbar">
+          <button type="button" data-style class="v38-schem-style">${currentStyle === 'electric' ? '◐  Visuel ▸' : '◐  Électricien ▸'}</button>
+          <button type="button" data-refresh>↻ Régénérer</button>
+          <button type="button" data-apply disabled>✓ Appliquer au projet</button>
+          <button type="button" data-fit>⤢ Ajuster</button>
+          <button type="button" data-export-png>Exporter PNG…</button>
+          <button type="button" data-ai>✦ Analyser avec l’IA</button>
+          <span class="v38-schem-toolbar-spacer"></span>
+          <label class="v38-schem-speed" title="Réglage réservé au simulateur, pas encore disponible dans le navigateur">Vitesse <select id="uno-schem-speed" disabled><option value="1">×1</option><option value="2">×2</option><option value="5">×5</option><option value="10">×10</option><option value="50">×50</option></select></label>
+          <button type="button" class="primary" data-sim disabled title="Le simulateur C++ V38 n’est pas encore porté dans le navigateur">▶ Simuler le programme</button>
         </div>
-        <div class="uno-schematic-body">
-          <div class="uno-schematic-diagram" id="uno-schematic-diagram"></div>
-          <aside class="uno-schematic-side"><section class="uno-schematic-diagnostics" id="uno-schematic-diagnostics"></section><h3>Affectation des broches</h3><div id="uno-schematic-editors"></div><p class="uno-schematic-note">Les modifications de broches sont reportées dans les blocs du projet et le code Arduino est régénéré. Le dessin est fonctionnel et non à l’échelle.</p><div class="uno-schematic-simulation"><b>Simulation interactive</b><span>Le simulateur C++ de la version Windows n’est pas encore porté dans le navigateur. Ce module fournit le schéma, l’édition des broches et les diagnostics.</span></div></aside>
+        <div class="v38-schem-hint" id="uno-schem-hint"></div>
+        <div class="uno-schematic-body v38-schematic-body">
+          <div class="uno-schematic-diagram v38-schematic-diagram" id="uno-schematic-diagram" aria-label="Schéma électrique généré"></div>
+          <aside class="uno-schematic-side v38-schematic-side">
+            <section class="v38-schem-sim-card">
+              <div class="v38-schem-section-title"><h3>Simulation</h3><span id="uno-schem-simulation-status" class="v38-schem-status">Schéma prêt</span></div>
+              <div class="v38-schem-sim-summary"><div><strong id="uno-schem-count">0</strong><span>Composants</span></div><div><strong>UNO</strong><span>Carte cible</span></div></div>
+              <p>Le moteur de simulation C++ de la version Windows n’est pas encore disponible dans le navigateur. Les contrôles de broches et les diagnostics du schéma restent utilisables.</p>
+            </section>
+            <section class="v38-schem-side-section">
+              <div class="v38-schem-section-title"><h3>Diagnostics</h3><span>Connexions</span></div>
+              <div class="uno-schematic-diagnostics" id="uno-schematic-diagnostics"></div>
+            </section>
+            <section class="v38-schem-side-section v38-schem-pin-section">
+              <div class="v38-schem-section-title"><h3>Affectation des broches</h3><span>Arduino UNO</span></div>
+              <div id="uno-schematic-editors"></div>
+            </section>
+            <section class="v38-schem-serial-card">
+              <h3>Moniteur série simulé</h3>
+              <pre>La simulation n’est pas démarrée.
+Le moniteur série simulé sera disponible après le portage du moteur C++ dans la version Web.</pre>
+            </section>
+          </aside>
         </div>
+        <footer class="v38-schematic-foot"><span>Les changements de broches sont d’abord préparés ici. Clique sur « Appliquer au projet » pour modifier les blocs et régénérer le code.</span><span class="v38-schem-foot-tag">UNO Studio Web</span></footer>
       </section>`;
+
     document.body.appendChild(rootEl);
     render();
+
     rootEl.addEventListener('click', onClick);
     rootEl.addEventListener('change', onChange);
-    rootEl.addEventListener('click', (e) => { if (e.target === rootEl) close(); });
+    rootEl.addEventListener('click', (event) => { if (event.target === rootEl) close(); });
     rootEl.querySelector('[data-close]').addEventListener('click', close);
-    rootEl.querySelector('#uno-schematic-style').value = currentStyle;
+    rootEl.querySelector('#uno-schem-speed').addEventListener('change', (event) => { simSpeed = event.target.value; });
     document.addEventListener('keydown', escClose);
   }
 
-  function render() {
-    if (!rootEl) return;
-    currentUnits = collectUnits();
-    const diag = diagnostics(currentUnits);
-    $('#uno-schematic-diagram', rootEl).innerHTML = renderSVG(currentUnits);
-    $('#uno-schematic-editors', rootEl).innerHTML = renderEditors(currentUnits);
-    for (const select of rootEl.querySelectorAll('select[data-unit]')) {
-      const u = currentUnits[Number(select.dataset.unit)];
-      const term = u?.terms[Number(select.dataset.term)];
-      select.value = term?.pin || '';
-    }
-    const problems = $('#uno-schematic-diagnostics', rootEl);
-    if (!diag.problems.length) {
-      problems.innerHTML = `<div class="uno-schematic-ok">✓ Aucun conflit détecté parmi les broches connues.</div>`;
-    } else {
-      problems.innerHTML = `<div class="uno-schematic-problems"><b>${diag.problems.length} point(s) à vérifier</b>${diag.problems.map((p) => `<div class="${p.type}">${p.type === 'error' ? '⚠' : '•'} ${esc(p.text)}</div>`).join('')}</div>`;
-    }
-    if (!currentUnits.length) {
-      $('#uno-schematic-diagram', rootEl).innerHTML = '<div class="uno-schematic-empty">Aucun composant électronique reconnu.<br>Ajoute des blocs de capteurs ou de sorties à ton organigramme.</div>';
-    }
-  }
-
-  function onClick(e) {
-    const action = e.target.closest('[data-refresh],[data-export],[data-ai]');
+  function onClick(event) {
+    const action = event.target.closest('[data-style],[data-refresh],[data-apply],[data-fit],[data-export-png],[data-sim],[data-ai]');
     if (!action) return;
-    if (action.hasAttribute('data-refresh')) { render(); return; }
-    if (action.hasAttribute('data-export')) { exportSVG(); return; }
+
+    if (action.hasAttribute('data-style')) {
+      setStyle(currentStyle === 'electric' ? 'visual' : 'electric');
+      return;
+    }
+
+    if (action.hasAttribute('data-refresh')) { regenerate(); return; }
+    if (action.hasAttribute('data-apply')) { applyToProject(); return; }
+    if (action.hasAttribute('data-fit')) { fitDiagram(); return; }
+    if (action.hasAttribute('data-export-png')) { exportPNG(); return; }
+
+    if (action.hasAttribute('data-sim')) {
+      alert('Le simulateur C++ V38 est disponible dans la version Windows. Son portage dans le navigateur reste à réaliser.');
+      return;
+    }
+
     if (action.hasAttribute('data-ai')) {
       if (!root.UnoAI) { alert('Le module Assistant IA n’est pas disponible.'); return; }
-      const d = diagnostics(currentUnits);
+      const description = contextDescription(currentUnits, diagnostics(currentUnits));
       root.UnoAI.openPanel();
-      root.UnoAI.ask('Analyse ce schéma Arduino : vérifie les conflits de broches, les alimentations, les connexions manquantes et les précautions de câblage. Ne modifie pas automatiquement le projet.', contextDescription(currentUnits, d)).catch((error) => console.warn(error));
+      root.UnoAI.ask('Analyse ce schéma Arduino : vérifie les conflits de broches, les alimentations, les connexions manquantes et les précautions de câblage. Ne modifie pas automatiquement le projet.', description).catch((error) => console.warn(error));
     }
   }
 
-  function onChange(e) {
-    if (e.target.id === 'uno-schematic-style') {
-      currentStyle = e.target.value;
-      const state = studio();
-      if (state?.S?.prefs) {
-        state.S.prefs.schema_style = currentStyle === 'electric' ? 'Électricien' : 'Visuel';
-        try {
-          const prefs = JSON.parse(localStorage.getItem('uno.prefs') || '{}');
-          prefs.schema_style = state.S.prefs.schema_style;
-          localStorage.setItem('uno.prefs', JSON.stringify(prefs));
-        } catch (_) {}
-      }
+  function onChange(event) {
+    const select = event.target.closest('select[data-unit][data-term]');
+    if (select) {
+      const ui = Number(select.dataset.unit);
+      const ti = Number(select.dataset.term);
+      const unit = currentUnits[ui];
+      const term = unit?.terms[ti];
+      if (!unit?.node || !term?.key || term.fixed) return;
+      stagedPins.set(stagedKey(ui, ti), canonicalPin(select.value));
+      isDirty = true;
       render();
       return;
     }
-    const select = e.target.closest('select[data-unit][data-term]');
-    if (!select) return;
-    const u = currentUnits[Number(select.dataset.unit)];
-    const term = u?.terms[Number(select.dataset.term)];
-    if (!u?.node || !term?.key) return;
-    const raw = select.value;
-    u.node.p[term.key] = raw;
-    try {
-      studio().editor.refreshNode(u.node);
-      studio().editor._changed();
-      studio().generate();
-      root.dispatchEvent(new CustomEvent('uno-schematic-pin-changed', { detail: { kind: u.kind, key: term.key, pin: raw } }));
-      render();
-    } catch (error) {
-      console.error('Modification de broche impossible :', error);
-      alert('Impossible de modifier cette broche : ' + error.message);
-    }
   }
 
-  function exportSVG() {
-    const svg = $('#uno-schematic-diagram svg', rootEl);
-    if (!svg) { alert('Aucun schéma à exporter.'); return; }
-    const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'UNO-Studio-schema-electronique.svg';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  function escClose(event) {
+    if (event.key === 'Escape') close();
   }
 
-  function escClose(e) { if (e.key === 'Escape') close(); }
   function close() {
     if (rootEl) rootEl.remove();
     rootEl = null;
+    stagedPins.clear();
+    isDirty = false;
     document.removeEventListener('keydown', escClose);
   }
 
@@ -336,7 +571,7 @@
     open,
     close,
     refresh: render,
-    getUnits: () => collectUnits().map((u) => ({ kind: u.kind, title: u.title, terminals: u.terms.map((t) => ({ label: t.label, role: t.role, pin: t.pin })) })),
-    getDescription: () => { const units = collectUnits(); return contextDescription(units, diagnostics(units)); }
+    getUnits: () => applyStagedToUnits(collectUnits()).map((u) => ({ kind: u.kind, title: u.title, terminals: u.terms.map((t) => ({ label: t.label, role: t.role, pin: t.pin })) })),
+    getDescription: () => { const units = applyStagedToUnits(collectUnits()); return contextDescription(units, diagnostics(units)); }
   };
 })(window);
