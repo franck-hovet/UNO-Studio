@@ -93,6 +93,24 @@
       'if((byte)(data[0]+data[1]+data[2]+data[3])!=data[4]) return false; humidite=data[0]; temperature=data[2]; return true; }';
   }
 
+
+  function lcd595Map(p) {
+    return String(p.brochage || 'A').trim().toUpperCase().startsWith('B')
+      ? { shift: 0, rs: 0x10, en: 0x20 }
+      : { shift: 4, rs: 0x02, en: 0x08 };
+  }
+  function lcd595Helper(p) {
+    const map = lcd595Map(p);
+    const ds = g(p, 'ds', '4'), clk = g(p, 'shcp', '5'), latch = g(p, 'stcp', '6');
+    return `// LCD1602 piloté par une puce 74HC595, sans bibliothèque\n` +
+      `const int LCD595_DS = ${ds}; const int LCD595_CLK = ${clk}; const int LCD595_LATCH = ${latch};\n` +
+      `void lcd595_out(byte v) { digitalWrite(LCD595_LATCH, LOW); shiftOut(LCD595_DS, LCD595_CLK, MSBFIRST, v); digitalWrite(LCD595_LATCH, HIGH); }\n` +
+      `void lcd595_nibble(byte n, bool rs) { byte b = ((n & 0x0F) << ${map.shift}) | (rs ? 0x${map.rs.toString(16).padStart(2,'0').toUpperCase()} : 0); lcd595_out(b); lcd595_out(b | 0x${map.en.toString(16).padStart(2,'0').toUpperCase()}); delayMicroseconds(2); lcd595_out(b); delayMicroseconds(60); }\n` +
+      `void lcd595_send(byte v, bool rs) { lcd595_nibble(v >> 4, rs); lcd595_nibble(v & 0x0F, rs); }\n` +
+      `void lcd595_init() { delay(50); lcd595_nibble(0x03, false); delay(5); lcd595_nibble(0x03, false); delay(1); lcd595_nibble(0x03, false); lcd595_nibble(0x02, false); lcd595_send(0x28, false); lcd595_send(0x0C, false); lcd595_send(0x06, false); lcd595_send(0x01, false); delay(2); }\n` +
+      `void lcd595_print(byte col, byte row, const char* s) { lcd595_send(0x80 | ((row ? 0x40 : 0x00) + col), false); byte i = col; while (*s && i < 16) { lcd595_send(*s++, true); i++; } while (i < 16) { lcd595_send(' ', true); i++; } }`;
+  }
+
   // ---------- Générateur ----------
   class CodeGenerator {
     constructor(graph) { this.G = graph; }
@@ -257,6 +275,26 @@
         else o.push(L(`digitalWrite(${g(p,'in1','4')}, ${forward ? 'HIGH' : 'LOW'});`), L(`digitalWrite(${g(p,'in2','5')}, ${forward ? 'LOW' : 'HIGH'});`), L(`analogWrite(${g(p,'enable','6')}, constrain(${g(p,'vitesse','200')},0,255));`));
       } else if (k === 'serial_write') o.push(L(`Serial.println(${jsonUtf8(String(g(p,'message','Bonjour !')))});`));
       else if (k === 'delay') o.push(L(`delay(${g(p,'millisecondes','500')});`));
+      else if (k === 'stop_program') {
+        o.push(L('// Fin du programme : la carte reste ici jusqu’au prochain redémarrage.'), L('while (true) { delay(1000); }'));
+      } else if (k === 'restart_program') {
+        if (String(g(p, 'type', 'Recommencer la boucle')).includes('Redémarrer')) o.push(L('redemarrerCarte();'));
+        else o.push(L('return; // Recommence au début de loop().'));
+      } else if (k === 'lcd595') {
+        const safe = lcdSafe(g(p, 'texte', 'Bonjour !'));
+        const text = jsonAscii(safe);
+        const col = String(g(p, 'colonne', '0'));
+        const ligne = String(g(p, 'ligne', '0'));
+        const u = n.uid;
+        o.push(
+          L(`static const char* lcd595_last_${u} = nullptr;`),
+          L(`const char* lcd595_now_${u} = ${text};`),
+          L(`if (lcd595_last_${u} == nullptr || strcmp(lcd595_last_${u}, lcd595_now_${u}) != 0) {`),
+          L(`  lcd595_print(constrain(${col},0,15), constrain(${ligne},0,1), lcd595_now_${u});`),
+          L(`  lcd595_last_${u} = lcd595_now_${u};`),
+          L('}')
+        );
+      }
       else if (k === 'var_create') o.push(L(`int ${g(p,'nom','valeur')} = ${g(p,'valeur','0')};`));
       else if (k === 'var_set') o.push(L(`${g(p,'nom','valeur')} = ${g(p,'valeur','0')};`));
       else if (k === 'var_get') o.push(L(`Serial.println(${g(p,'nom','valeur')});`));
@@ -317,6 +355,9 @@
       const integrated = this.G.integrated || {};
       for (const n of nodes) {
         const p = n.p, k = n.kind;
+        if (k === 'restart_program' && String(g(p, 'type', 'Recommencer la boucle')).includes('Redémarrer') && !globalsCode.some((x) => x.includes('void redemarrerCarte()'))) {
+          globalsCode.push('void redemarrerCarte() {\n#if defined(__AVR__)\n  void (*reset)(void) = 0; reset();\n#else\n  NVIC_SystemReset();\n#endif\n}');
+        }
         if (['button', 'digital_read', 'rotary_encoder', 'pir', 'tilt'].includes(k)) setup.push(`pinMode(${g(p, 'broche', g(p, 'clk', '2'))}, INPUT);`);
         if (k === 'joystick') setup.push(`pinMode(${g(p,'bouton','2')}, INPUT_PULLUP);`);
         if (['digital_write', 'pwm', 'active_buzzer', 'passive_buzzer', 'relay', 'fan_motor', 'led'].includes(k)) setup.push(`pinMode(${g(p,'broche','13')}, OUTPUT);`);
@@ -348,8 +389,16 @@
           globalsCode.push(keypadHelper(n));
         }
       }
+      const lcd595Nodes = nodes.filter((n) => n.kind === 'lcd595');
+      if (lcd595Nodes.length) {
+        const p595 = lcd595Nodes[0].p;
+        for (const key of ['ds', 'shcp', 'stcp']) setup.push(`pinMode(${g(p595, key, key === 'ds' ? '4' : key === 'shcp' ? '5' : '6')}, OUTPUT);`);
+        setup.push('lcd595_init();');
+        globalsCode.push(lcd595Helper(p595));
+      }
       const kinds = new Set(nodes.map((n) => n.kind));
-      if (kinds.has('lcd1602')) { includes.push('#include <LiquidCrystal.h>'); includes.push('#include <string.h>'); }
+      if (kinds.has('lcd1602')) includes.push('#include <LiquidCrystal.h>');
+      if (kinds.has('lcd1602') || kinds.has('lcd595')) includes.push('#include <string.h>');
       for (const n of nodes) {
         if (integrated[n.kind] && integrated[n.kind].library) {
           const lib = String(integrated[n.kind].library).trim();
