@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtSvg import QSvgRenderer
 
-APP = 'UNO Studio V38'
+APP = 'UNO Studio V40'
 # Boîtes de dialogue uniformisées : fond lisible et interface française.
 def _dialog_style():
     css = _dialog_style_dark()
@@ -3102,7 +3102,7 @@ class HelpGuideDialog(QDialog):
             ('Code généré modifiable','Vous pouvez écrire directement dans « Code Arduino généré » : les réglages des blocs de l’organigramme suivent (délais, broches, textes, conditions, valeurs…). • Rien n’est jamais annulé pendant que vous tapez : tant que la ligne n’est pas complète et reconnue, une bande orange indique simplement qu’une modification est en attente. • Modifier une ligne « pinMode(13, OUTPUT); » de setup() change la broche de tous les blocs qui l’utilisent. • Seuls les blocs de l’organigramme changent : la bibliothèque de blocs et les blocs personnalisés restent intacts (le code d’un bloc personnalisé placé dans l’organigramme ne change que pour ce bloc-là). • Pour du code libre qui ne correspond à aucun bloc, utilisez « Envoyer vers PERSO » dans la bande orange.',None),
             ('Clic droit : les raccourcis cachés','Plusieurs boutons ont une action au clic droit. • Enregistrer : créer une branche, enregistrer une version, changer de branche, gérer les branches. • Téléverser et Compiler : choisir la carte Arduino (UNO R3, R4, Nano, Mega…). • Un bloc : modifier, dupliquer, voir dans le code, supprimer, changer ses réglages. • Un fil : modifier ou supprimer la liaison. • Un fil ou un composant du schéma électronique : changer la broche, débrancher l’alimentation, voir le bloc. • Un message de l’assistant IA : copier, modifier, supprimer, répondre. • Une discussion de l’assistant : renommer ou fermer. • Une carte de la page Projets : le bouton « ⋯ » ouvre les mêmes actions. Astuce : survolez un bouton pour voir si son info-bulle mentionne « Clic droit ».',None),
             ('Bouton + Bloc : ajout intelligent','Le bouton « + Bloc » n’est plus une simple liste : il propose d’abord la suite conseillée après le bloc sélectionné (par exemple SI / SINON après « Lire un bouton »), le bloc est placé et relié automatiquement avec des broches libres. • Séquences prêtes à l’emploi : faire clignoter une LED, bouton puis LED, mesure affichée sur le moniteur série, message sur l’écran LCD, balayage d’un servomoteur, bip sonore. • Les derniers blocs ajoutés sont rappelés pour les remettre en un clic. • « Tous les blocs… » ouvre la liste complète (la bibliothèque à gauche reste la façon la plus rapide de parcourir les familles).',None),
-            ('Réorganiser l’organigramme','Quand au moins deux blocs sont sélectionnés (clic-glisser ou Ctrl + clic), un petit bouton rond apparaît au-dessus de la sélection. Un clic remet les blocs en ordre, de gauche à droite en suivant les liaisons, avec les branches OUI / NON l’une sous l’autre et le moins de croisements possible. Annuler (Ctrl + Z) rétablit l’ancienne disposition.',None),
+            ('Réorganiser l’organigramme','Quand au moins deux blocs sont sélectionnés (clic-glisser ou Ctrl + clic), un petit bouton rond apparaît au-dessus de la sélection. Un clic remet les blocs en ordre, de gauche à droite en suivant les liaisons, avec les branches OUI / NON l’une sous l’autre et le moins de croisements possible. Annuler (Ctrl + Z) rétablit l’ancienne disposition. • Le bouton « ↔ Aligner » de la barre de l’organigramme s’adapte tout seul : avec des blocs sur un seul niveau, il les aligne sur la même ligne ; dès que la sélection contient plusieurs niveaux ou des branches (OUI / NON), il se transforme en « ⇄ Réorganiser » et remet toute la sélection en ordre. Le raccourci Ctrl + L fait la même chose.',None),
             ('Tableaux dans l’assistant IA','Les tableaux des réponses de l’assistant s’adaptent à la couleur de la bulle : en-tête distinct, lignes alternées et texte toujours lisible, quel que soit le thème ou la couleur choisie pour l’IA.',None),
             ('Questions de l’IA (choix cliquables)','Quand l’assistant a besoin d’une précision, il peut vous poser un petit questionnaire directement dans la discussion. • Une seule question à réponse unique : un clic sur la réponse l’envoie tout de suite, sans rien taper. • Plusieurs questions ou plusieurs réponses possibles : remplissez le questionnaire puis cliquez sur « Envoyer ». • Vous pouvez toujours écrire une autre réponse dans le champ « Autre réponse… ». • Un questionnaire ancien (une réponse a déjà été donnée) est grisé.',None),
             ('Code : distinguer les blocs','Clic droit dans « Code Arduino généré » ou dans le code PERSO, puis « Distinguer le code de chaque bloc » : la marge affiche le nom du bloc et colore les numéros de ligne avec la couleur du bloc. Le code lui-même ne change pas. En mode PERSO, seules les lignes encore identiques au code généré sont colorées ; vos propres lignes restent neutres. Les déclarations (variables, pinMode) sont rattachées au bloc qui les utilise.',None),
@@ -12921,7 +12921,7 @@ def _v30_wire_update_path(self, node_rects=None, used=None):
 
 Wire.update_path = _v30_wire_update_path
 
-APP = 'UNO Studio V38'
+APP = 'UNO Studio V40'
 
 
 # =====================================================================
@@ -23614,6 +23614,2109 @@ def _v38_main_init(self, *a, **k):
 
 
 Main.__init__ = _v38_main_init
+
+
+# c0
+# =====================================================================
+# V39 — 1. Propriétés du bloc « en bon français » (option) + schéma sans bouton par défaut
+# =====================================================================
+_V39_VAL = [
+    (r'digitalRead\s*\(\s*([A-Za-z0-9_]+)\s*\)', r'état de la broche \1'),
+    (r'analogRead\s*\(\s*([A-Za-z0-9_]+)\s*\)', r'mesure analogique de \1'),
+    (r'millis\s*\(\s*\)', 'temps écoulé (en ms)'),
+    (r'micros\s*\(\s*\)', 'temps écoulé (en µs)'),
+    (r'\bINPUT_PULLUP\b', 'entrée avec résistance interne'), (r'\bINPUT\b', 'entrée'), (r'\bOUTPUT\b', 'sortie'),
+    (r'\bHIGH\b', 'HAUT (allumé)'), (r'\bLOW\b', 'BAS (éteint)'),
+    (r'\btrue\b', 'vrai'), (r'\bfalse\b', 'faux'),
+    (r'\s*==\s*', ' est égal à '), (r'\s*!=\s*', ' est différent de '), (r'\s*>=\s*', ' est supérieur ou égal à '), (r'\s*<=\s*', ' est inférieur ou égal à '),
+    (r'\s*&&\s*', ' ET '), (r'\s*\|\|\s*', ' OU '),
+    (r'\s+>\s+', ' est supérieur à '), (r'\s+<\s+', ' est inférieur à '),
+    (r'\bLED_BUILTIN\b', 'LED intégrée (D13)'),
+]
+
+
+def _v39_fr_value(v):
+    s = str(v)
+    m = re.fullmatch(r'\s*([A-Za-z_]\w*)\s*=\s*(?!=)(.+)', s)
+    pre = ''
+    if m and not re.search(r'[=<>!]=', s): s = m.group(2); pre = '%s prend la valeur ' % m.group(1)
+    m = re.fullmatch(r'\s*([A-Za-z_]\w*)\s*(\+\+|--)\s*', s)
+    if m: return '%s %s de 1' % (m.group(1), 'augmente' if m.group(2) == '++' else 'diminue')
+    m = re.fullmatch(r'\s*([A-Za-z_]\w*)\s*([+\-*/])=\s*(.+)', s)
+    if m: return '%s %s %s' % (m.group(1), {'+': 'augmente de', '-': 'diminue de', '*': 'est multiplié par', '/': 'est divisé par'}[m.group(2)], m.group(3))
+    for rx, rep in _V39_VAL: s = re.sub(rx, rep, s)
+    return pre + s
+
+
+_V39_LABELS = {'broche': 'Broche', 'expression': 'Condition', 'variable': 'Variable', 'etat': 'État', 'valeur': 'Valeur', 'pin': 'Broche', 'mode': 'Mode',
+               'cs': 'Broche CS (sélection)', 'operation': 'Opération', 'fichier': 'Nom du fichier', 'contenu': 'Contenu', 'message': 'Message', 'couleur': 'Couleur',
+               'trig': 'Broche TRIG', 'echo': 'Broche ECHO', 'ds': 'Broche DS (données)', 'shcp': 'Broche SH_CP (horloge)', 'stcp': 'Broche ST_CP (verrou)', 'rs': 'Broche RS', 'e': 'Broche E',
+               'clk': 'Broche CLK', 'dt': 'Broche DT', 'sw': 'Broche SW (bouton)', 'x': 'Broche X', 'y': 'Broche Y', 'bouton': 'Broche du bouton', 'enable': 'Broche EN (activation)',
+               'ss': 'Broche SDA / SS', 'rst': 'Broche RST', 'din': 'Broche DIN', 'in1': 'Entrée IN1', 'in2': 'Entrée IN2', 'in3': 'Entrée IN3', 'in4': 'Entrée IN4'}
+
+
+def _v39_prop_lines_fr(n):
+    p = dict(n.p); out = []
+    if n.kind == 'delay': return ['• Attendre : ' + _v37_duration(p.get('millisecondes', '500'), p.get('unite', 'millisecondes'))]
+    done = set()
+    if 'duree' in p and 'unite_duree' in p:
+        out.append('• Durée : ' + _v37_duration(p['duree'], p['unite_duree'])); done |= {'duree', 'unite_duree'}
+    for k, v in p.items():
+        if k in done: continue
+        lab = _V39_LABELS.get(k) or _V37_LABELS.get(k) or _v35_label(k)
+        val = _v39_fr_value(v)
+        if k in ('broche',) or (re.fullmatch(r'[AD]?\d{1,2}', str(v)) and 'roche' in lab): val = 'n° ' + str(v) if str(v).isdigit() else str(v)
+        out.append('• %s : %s' % (lab, val))
+    return out
+
+
+_v39_show_prop_prev = Main.show_properties
+
+
+def _v39_show_properties(self, n):
+    _v39_show_prop_prev(self, n)
+    try:
+        if isinstance(n, Node) and self._v18_prefs.get('props_fr', False):
+            lines = _v39_prop_lines_fr(n)
+            self.prop_label.setText('Catégorie : ' + n.cat + '\n\n' + ('\n'.join(lines) if lines else 'Bloc personnalisé'))
+    except Exception as e: _v21_log('Propriétés FR V39 : ' + repr(e))
+
+
+Main.show_properties = _v39_show_properties
+
+_v39_settings_prev = SettingsDialog._build
+
+
+def _v39_settings_build(self):
+    _v39_settings_prev(self)
+    try:
+        el = _v34_page_lay(self, 'Éditeur'); prefs = self.parent_main._v18_prefs
+        self._v39_frprops = ToggleSwitch(bool(prefs.get('props_fr', False)), self, self.parent_main)
+        _v34_insert_before_stretch(el, self._info_row('Propriétés des blocs en langage simple', self._v39_frprops, 'Propriétés en français',
+            'Désactivé : le volet de droite affiche les valeurs comme dans le code (par exemple « digitalRead(2) == HIGH »). Activé : tout est traduit en phrases simples (« état de la broche 2 est égal à HAUT (allumé) »), pour être compris par tout le monde.'))
+    except Exception as e: _v21_log('Réglage propriétés FR V39 : ' + repr(e))
+
+
+SettingsDialog._build = _v39_settings_build
+_v39_save_prev = SettingsDialog._save
+
+
+def _v39_save(self, *a, **k):
+    try:
+        if getattr(self, '_v39_frprops', None) is not None: self.parent_main._v18_prefs['props_fr'] = bool(self._v39_frprops.isChecked())
+    except Exception: pass
+    r = _v39_save_prev(self, *a, **k)
+    try:
+        m = self.parent_main; s = getattr(m, 'selected', None)
+        if s is not None: m.show_properties(s)
+    except Exception: pass
+    return r
+
+
+SettingsDialog._save = _v39_save
+
+# ---- Schéma : plus de bouton ajouté « par défaut » à partir du code (le bouton vient d'un bloc)
+_v39_units_prev = _v34_build_units
+
+
+def _v34_build_units(main, style_hint=None):
+    us = _v39_units_prev(main, style_hint)
+    return [u for u in us if not (u.note == 'code' and u.ctype == 'button')]
+# =====================================================================
+# V39 — 2. « Aligner » devient « Réorganiser » quand la sélection a plusieurs niveaux / branches
+# =====================================================================
+def _v39_multilevel(self):
+    ns = self.canvas.selected_nodes()
+    if len(ns) < 2: return False
+    S = set(ns); out = {}
+    for w in self.canvas.wires:
+        a, b = w.a.node, w.b.node
+        if a in S and b in S:
+            out[a] = out.get(a, 0) + 1
+            if getattr(w.a, 'branch', None): return True
+    if any(v > 1 for v in out.values()): return True
+    ys = sorted(n.y() for n in ns); return (ys[-1] - ys[0]) > 60
+
+
+_v39_align_prev = Main.align
+
+
+def _v39_align(self):
+    try:
+        if _v39_multilevel(self): return _v36_layout_nodes(self, self.canvas.selected_nodes())
+    except Exception as e: _v21_log('Réorganiser V39 : ' + repr(e))
+    return _v39_align_prev(self)
+
+
+Main.align = _v39_align
+
+
+def _v39_update_align_btn(self):
+    try: self.objectName()
+    except RuntimeError: return
+    b = None
+    for c in self.findChildren(QPushButton):
+        t = c.text().strip()
+        if t.endswith('Aligner') or t.endswith('Réorganiser'): b = c; break
+    if b is None: return
+    try: multi = _v39_multilevel(self)
+    except Exception: multi = False
+    b.setText('⇄ Réorganiser' if multi else '↔ Aligner')
+    b.setToolTip('Remet les blocs sélectionnés en ordre, de gauche à droite, branches OUI / NON l’une sous l’autre (Ctrl+L)' if multi else 'Aligne les blocs sélectionnés sur la même ligne (Ctrl+L)')
+
+
+_v39_init_prev = Main.__init__
+
+
+def _v39_main_init(self, *a, **k):
+    _v39_init_prev(self, *a, **k)
+    try:
+        self.canvas.scene.selectionChanged.connect(lambda: _v39_update_align_btn(self))
+        self.canvas.scene.changed.connect(lambda *_: QTimer.singleShot(0, lambda: _v39_update_align_btn(self)) if False else None)
+        _v39_update_align_btn(self)
+    except Exception as e: _v21_log('Bouton Aligner V39 : ' + repr(e))
+
+
+Main.__init__ = _v39_main_init
+# =====================================================================
+# V39 — 3. Ctrl+F : recherche + remplacement facultatif (tout remplacer ou cas par cas), en français
+# =====================================================================
+_v39_fb_init = _V37FindBar.__init__
+
+
+def _v39_fb_new(self, ed, can_replace):
+    _v39_fb_init(self, ed, can_replace)
+    self.find.setPlaceholderText('Rechercher…  (Entrée : suivant)')
+    self.rep.setPlaceholderText('Remplacer par…  (facultatif)')
+    self.b_rep.setText('Remplacer'); self.b_rep.setToolTip('Remplace l’occurrence en surbrillance puis passe à la suivante (cas par cas)')
+    self.b_all.setText('Tout remplacer'); self.b_all.setToolTip('Remplace toutes les occurrences d’un coup')
+    self.b_rep.setFixedWidth(78); self.b_all.setFixedWidth(104)
+    self.b_skip = _QPushButton('Ignorer'); self.b_skip.setToolTip('Laisse cette occurrence et passe à la suivante'); self.b_skip.setFixedHeight(26); self.b_skip.setFixedWidth(62); self.b_skip.clicked.connect(lambda: self.step(1))
+    self.r2.layout().insertWidget(1, self.b_skip)
+    self.b_prev.setToolTip('Occurrence précédente (Maj + Entrée)'); self.b_next.setToolTip('Occurrence suivante (Entrée)')
+    self.b_case.setToolTip('Respecter les majuscules / minuscules'); self.b_close.setToolTip('Fermer (Échap)')
+
+
+_V37FindBar.__init__ = _v39_fb_new
+
+
+def _v39_fb_open(self, replace=False):
+    sel = self.ed.textCursor().selectedText()
+    if sel and '\u2029' not in sel and len(sel) < 80: self.find.setText(sel)
+    self.r2.setVisible(bool(self.can_replace)); self.show(); self.place(); self.find.setFocus(); self.find.selectAll(); self.refresh()
+    if replace and self.can_replace: self.rep.setFocus()
+
+
+_V37FindBar.open_bar = _v39_fb_open
+
+
+def _v39_fb_rep_one(self):
+    if not (self.can_replace and 0 <= self.idx < len(self.matches)): return
+    m = self.matches[self.idx]; c = self.ed.textCursor(); c.setPosition(m); c.setPosition(m + len(self.find.text()), QTextCursor.MoveMode.KeepAnchor); c.insertText(self.rep.text())
+    self.refresh(keep=True)
+    if self.matches:
+        nxt = next((k for k, mm in enumerate(self.matches) if mm >= m + len(self.rep.text())), 0); self.idx = nxt; self.apply()
+
+
+_V37FindBar.replace_one = _v39_fb_rep_one
+_v39_fb_all_prev = _V37FindBar.replace_all
+
+
+def _v39_fb_rep_all(self):
+    n = len(self.matches); _v39_fb_all_prev(self)
+    if n: self.count.setText('%d remplacé%s' % (n, 's' if n > 1 else ''))
+
+
+_V37FindBar.replace_all = _v39_fb_rep_all
+# =====================================================================
+# V39 — 4. Assistant IA : fichiers à télécharger + cartes visuelles
+#   [UNO_FICHIER nom="rapport.pdf"]contenu[/UNO_FICHIER]      -> carte de téléchargement
+#   [UNO_VISUEL]{json}[/UNO_VISUEL]                          -> carte visuelle (schéma, tableau, graphique, liens…)
+# =====================================================================
+import zipfile as _v39_zip
+import io
+from PySide6.QtWidgets import QSizePolicy
+from PySide6.QtGui import QPageLayout, QDesktopServices
+from PySide6.QtGui import QPdfWriter, QPageSize, QTextDocument, QImage
+from PySide6.QtCore import QMarginsF, QBuffer, QByteArray, QIODevice
+
+_V39_FILE_RE = re.compile(r'\[UNO_FICHIER\s+nom\s*=\s*["“]([^"”\]]+)["”]\s*\](.*?)\[/UNO_FICHIER\]', re.S)
+_V39_VIS_RE = re.compile(r'\[UNO_VISUEL\](.*?)\[/UNO_VISUEL\]', re.S)
+
+
+def _v39_safe_name(n):
+    n = re.sub(r'[\\/:*?"<>|\x00-\x1f]', '_', str(n).strip()).strip('. ') or 'fichier.txt'
+    return n[:120]
+
+
+def _v39_unfence(t):
+    t = t.strip('\n')
+    m = re.fullmatch(r'\s*```[^\n]*\n(.*?)\n?```\s*', t, re.S)
+    return m.group(1) if m else t
+
+
+def _v39_parse_files(text):
+    out = []
+    for m in _V39_FILE_RE.finditer(text or ''): out.append((_v39_safe_name(m.group(1)), _v39_unfence(m.group(2))))
+    return out
+
+
+def _v39_parse_visuals(text):
+    out = []
+    for m in _V39_VIS_RE.finditer(text or ''):
+        try:
+            d = json.loads(re.sub(r'^```[a-zA-Z]*|```$', '', m.group(1).strip()).strip())
+            if isinstance(d, dict): out.append(d)
+        except Exception: pass
+    return out
+
+
+_v39_strip_prev = _v35_strip_proposal
+
+
+def _v39_strip(text, repl=''):
+    t = text or ''
+    t = re.sub(r'```[a-zA-Z]*\s*(\[UNO_(?:FICHIER|VISUEL)[^\]]*\].*?\[/UNO_(?:FICHIER|VISUEL)\])\s*```', r'\1', t, flags=re.S)
+    t = _V39_FILE_RE.sub(repl, t); t = _V39_VIS_RE.sub(repl, t)
+    t = re.sub(r'\[UNO_(?:FICHIER|VISUEL)[^\]]*\].*$', '', t, flags=re.S)
+    t = _v39_strip_prev(t, repl)
+    return t.strip() if repl == '' else t
+
+
+_v35_strip_proposal = _v39_strip
+
+# ---------- fabrication des fichiers ----------
+def _v39_pdf_bytes(content, title=''):
+    doc = QTextDocument(); c = content.strip()
+    if re.search(r'<(html|body|h1|h2|p|div|table|ul|br)\b', c, re.I): doc.setHtml(c)
+    else: doc.setMarkdown(c)
+    doc.setDefaultFont(QFont('Segoe UI', 10))
+    buf = QBuffer(); buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    pw = QPdfWriter(buf); pw.setPageSize(QPageSize(QPageSize.PageSizeId.A4)); pw.setPageMargins(QMarginsF(18, 16, 18, 16), QPageLayout.Unit.Millimeter)
+    if title: pw.setTitle(title)
+    doc.print_(pw); buf.close(); return bytes(buf.data())
+
+
+def _v39_xml(s): return str(s).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+
+def _v39_docx_bytes(content):
+    paras = []
+    for ln in content.replace('\r', '').split('\n'):
+        t = ln.rstrip(); style = ''; b = False
+        m = re.match(r'^(#{1,3})\s+(.*)', t)
+        if m: style = '<w:pStyle w:val="Heading%d"/>' % len(m.group(1)); t = m.group(2)
+        elif re.match(r'^\s*[-*•]\s+', t): t = '• ' + re.sub(r'^\s*[-*•]\s+', '', t)
+        t = re.sub(r'\*\*(.*?)\*\*', r'\1', t)
+        paras.append('<w:p>%s<w:r>%s<w:t xml:space="preserve">%s</w:t></w:r></w:p>' % (('<w:pPr>%s</w:pPr>' % style) if style else '', '', _v39_xml(t)))
+    doc = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + ''.join(paras) + '</w:body></w:document>')
+    styles = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+              + ''.join('<w:style w:type="paragraph" w:styleId="Heading%d"><w:name w:val="heading %d"/><w:rPr><w:b/><w:sz w:val="%d"/></w:rPr></w:style>' % (i, i, 40 - 6 * i) for i in (1, 2, 3)) + '</w:styles>')
+    bio = io.BytesIO()
+    with _v39_zip.ZipFile(bio, 'w', _v39_zip.ZIP_DEFLATED) as z:
+        z.writestr('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>')
+        z.writestr('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+        z.writestr('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')
+        z.writestr('word/document.xml', doc); z.writestr('word/styles.xml', styles)
+    return bio.getvalue()
+
+
+def _v39_col(i):
+    s = ''
+    while True:
+        s = chr(65 + i % 26) + s; i = i // 26 - 1
+        if i < 0: return s
+
+
+def _v39_xlsx_bytes(content):
+    import csv as _csv
+    lines = [l for l in content.replace('\r', '').split('\n') if l.strip()]
+    delim = ';' if lines and lines[0].count(';') >= lines[0].count(',') and ';' in lines[0] else (',' if lines and ',' in lines[0] else '\t')
+    rows = list(_csv.reader(lines, delimiter=delim)); xr = []
+    for ri, r in enumerate(rows, 1):
+        cells = []
+        for ci, v in enumerate(r):
+            ref = '%s%d' % (_v39_col(ci), ri)
+            try: f = float(v.replace(',', '.')); cells.append('<c r="%s"><v>%s</v></c>' % (ref, repr(f))) if v.strip() and not re.match(r'^0\d', v.strip()) else cells.append('<c r="%s" t="inlineStr"><is><t>%s</t></is></c>' % (ref, _v39_xml(v)))
+            except Exception: cells.append('<c r="%s" t="inlineStr"><is><t>%s</t></is></c>' % (ref, _v39_xml(v)))
+        xr.append('<row r="%d">%s</row>' % (ri, ''.join(cells)))
+    sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + ''.join(xr) + '</sheetData></worksheet>'
+    bio = io.BytesIO()
+    with _v39_zip.ZipFile(bio, 'w', _v39_zip.ZIP_DEFLATED) as z:
+        z.writestr('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>')
+        z.writestr('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+        z.writestr('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Feuille1" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        z.writestr('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
+        z.writestr('xl/worksheets/sheet1.xml', sheet)
+    return bio.getvalue()
+
+
+def _v39_image_bytes(content, fmt):
+    from PySide6.QtSvg import QSvgRenderer
+    r = QSvgRenderer(QByteArray(content.encode('utf-8')))
+    if not r.isValid(): raise ValueError('SVG invalide')
+    sz = r.defaultSize(); sz = QSize(1200, int(1200 * sz.height() / max(1, sz.width()))) if sz.width() > 0 else QSize(1200, 800)
+    img = QImage(sz, QImage.Format.Format_ARGB32); img.fill(QColor('#ffffff') if fmt in ('jpg', 'jpeg') else Qt.GlobalColor.transparent)
+    p = QPainter(img); r.render(p); p.end(); buf = QBuffer(); buf.open(QIODevice.OpenModeFlag.WriteOnly); img.save(buf, 'JPG' if fmt in ('jpg', 'jpeg') else 'PNG'); return bytes(buf.data())
+
+
+def _v39_zip_bytes(content, name):
+    parts = re.split(r'(?m)^[ \t]*(?:={3,}|-{3,}|#{3,})\s*(.+?)\s*(?:={3,}|-{3,}|#{3,})?\s*$', content)
+    bio = io.BytesIO()
+    with _v39_zip.ZipFile(bio, 'w', _v39_zip.ZIP_DEFLATED) as z:
+        if len(parts) >= 3:
+            for i in range(1, len(parts) - 1, 2):
+                path = re.sub(r'^[/\\]+', '', parts[i].strip().replace('\\', '/')).replace('..', '_')
+                if path: z.writestr(path, _v39_unfence(parts[i + 1]).strip('\n') + '\n')
+        else: z.writestr(re.sub(r'\.zip$', '', name, flags=re.I) + '.txt', content)
+    return bio.getvalue()
+
+
+def _v39_file_bytes(name, content):
+    ext = name.rsplit('.', 1)[-1].lower() if '.' in name else 'txt'
+    if ext == 'pdf': return _v39_pdf_bytes(content, name)
+    if ext == 'docx': return _v39_docx_bytes(content)
+    if ext == 'xlsx': return _v39_xlsx_bytes(content)
+    if ext == 'zip': return _v39_zip_bytes(content, name)
+    if ext in ('png', 'jpg', 'jpeg') and content.lstrip().startswith(('<svg', '<?xml')): return _v39_image_bytes(content, ext)
+    if ext in ('csv', 'tsv'): return ('\ufeff' + content).encode('utf-8')
+    return content.encode('utf-8')
+
+
+def _v39_human_size(n): return ('%d o' % n) if n < 1024 else ('%.1f Ko' % (n / 1024)) if n < 1048576 else ('%.1f Mo' % (n / 1048576))
+
+
+_V39_EXT_LABEL = {'pdf': 'Document PDF', 'zip': 'Archive ZIP', 'txt': 'Fichier texte', 'docx': 'Document Word', 'xlsx': 'Classeur Excel', 'csv': 'Tableau CSV', 'ino': 'Programme Arduino', 'png': 'Image PNG', 'jpg': 'Image JPEG', 'svg': 'Image SVG',
+                  'md': 'Document Markdown', 'json': 'Données JSON', 'html': 'Page web', 'py': 'Script Python', 'cpp': 'Code C++', 'h': 'En-tête C/C++'}
+_V39_EXT_COL = {'pdf': '#dc2626', 'zip': '#d97706', 'docx': '#2563eb', 'xlsx': '#16a34a', 'csv': '#16a34a', 'ino': '#0891b2', 'png': '#7c3aed', 'jpg': '#7c3aed', 'svg': '#7c3aed'}
+
+
+class _V39FileCard(QFrame):
+    def __init__(self, name, content, fg, acc, parent=None):
+        super().__init__(parent); self.name = name; self.content = content; self._data = None
+        ext = name.rsplit('.', 1)[-1].lower() if '.' in name else 'txt'; col = _V39_EXT_COL.get(ext, '#475569')
+        self.setObjectName('V39File'); self.setStyleSheet('#V39File{background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.35);border-radius:12px;}QLabel{background:transparent;}')
+        outer = QVBoxLayout(self); outer.setContentsMargins(10, 8, 10, 8); outer.setSpacing(6); h = QHBoxLayout(); h.setSpacing(10); outer.addLayout(h)
+        badge = QLabel(ext.upper()[:4]); badge.setFixedSize(44, 44); badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        badge.setStyleSheet('background:%s;color:#fff;border-radius:10px;font-weight:800;font-size:9pt;' % col); h.addWidget(badge)
+        v = QVBoxLayout(); v.setSpacing(1); t = QLabel(name); t.setStyleSheet('color:%s;font-weight:700;' % fg); t.setWordWrap(True)
+        try: size = len(_v39_file_bytes(name, content)); self._data = None; sub = '%s · %s' % (_V39_EXT_LABEL.get(ext, 'Fichier ' + ext.upper()), _v39_human_size(size))
+        except Exception as e: sub = 'Création impossible : %s' % e; self.setEnabled(False)
+        s = QLabel(sub); s.setStyleSheet('color:%s;font-size:8.5pt;' % fg + 'opacity:0.7;'); v.addWidget(t); v.addWidget(s); h.addLayout(v, 1)
+        self.b_open = QPushButton('Ouvrir'); self.b_save = QPushButton('Télécharger'); self.b_save.setIcon(_v24_icon('download', '#ffffff', 15))
+        btns = QHBoxLayout(); btns.addStretch(); outer.addLayout(btns)
+        for b in (self.b_open, self.b_save): b.setCursor(Qt.CursorShape.PointingHandCursor); b.setFixedHeight(30); btns.addWidget(b)
+        self.b_save.setStyleSheet('QPushButton{background:%s;color:#fff;border:none;border-radius:8px;padding:0 12px;font-weight:600;}QPushButton:hover{background:%s;}' % (acc, QColor(acc).darker(115).name()))
+        self.b_open.setStyleSheet('QPushButton{background:transparent;color:%s;border:1px solid rgba(148,163,184,0.5);border-radius:8px;padding:0 12px;}QPushButton:hover{background:rgba(148,163,184,0.2);}' % fg)
+        self.b_save.clicked.connect(self.save); self.b_open.clicked.connect(self.open_it)
+    def data(self): return _v39_file_bytes(self.name, self.content)
+    def save(self):
+        dl = Path.home() / 'Downloads'; start = str((dl if dl.exists() else Path.home()) / self.name)
+        path, _ = QFileDialog.getSaveFileName(self, 'Enregistrer le fichier', start)
+        if not path: return None
+        try: Path(path).write_bytes(self.data())
+        except Exception as e: QMessageBox.warning(self, 'Enregistrement impossible', 'Le fichier n’a pas pu être enregistré :\n%s' % e); return None
+        self.b_save.setText('Enregistré ✓'); return path
+    def open_it(self):
+        try:
+            d = Path(tempfile.gettempdir()) / 'UNO_Studio_fichiers'; d.mkdir(parents=True, exist_ok=True); p = d / self.name; p.write_bytes(self.data())
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(p)))
+        except Exception as e: QMessageBox.warning(self, 'Ouverture impossible', str(e))
+
+
+# ---------- cartes visuelles ----------
+_V39_ICON = {'code': 'v38_snippet', 'web': 'globe', 'site': 'globe', 'fichier': 'file', 'file': 'file', 'dossier': 'folder', 'paquet': 'package', 'zip': 'package', 'puce': 'chip', 'carte': 'chip', 'arduino': 'chip', 'ia': 'bot', 'robot': 'bot',
+             'eclair': 'bolt', 'ampoule': 'bulb', 'cle': 'key', 'engrenage': 'gear', 'sd': 'sd', 'play': 'play', 'envoyer': 'send', 'telecharger': 'download', 'ok': 'check_circle', 'alerte': 'warning', 'info': 'info', 'etoile': 'star'}
+_V39_BADGE = {'vert': ('#dcfce7', '#15803d'), 'bleu': ('#dbeafe', '#1d4ed8'), 'orange': ('#ffedd5', '#c2410c'), 'rouge': ('#fee2e2', '#b91c1c'), 'gris': ('#e2e8f0', '#475569')}
+_V39_PAL = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2']
+
+
+class _V39Chart(QWidget):
+    def __init__(self, el, fg, parent=None):
+        super().__init__(parent); self.el = el; self.fg = QColor(fg); self.setMinimumHeight(190); self.setMinimumWidth(260)
+    def paintEvent(self, ev):
+        p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); el = self.el; labels = [str(x) for x in (el.get('labels') or [])]
+        series = [s for s in (el.get('series') or []) if isinstance(s, dict)]
+        if not series and el.get('valeurs'): series = [{'nom': '', 'valeurs': el['valeurs']}]
+        vals = [[float(v) for v in (s.get('valeurs') or []) if isinstance(v, (int, float))] for s in series]
+        if not any(vals): return
+        n = max(len(v) for v in vals); mx = max(max(v) for v in vals if v) or 1; mn = min(0, min(min(v) for v in vals if v)); rng = (mx - mn) or 1
+        L, R, T, B = 36, 10, 14, 34 if labels else 14; W = self.width() - L - R; H = self.height() - T - B
+        grid = QColor(self.fg); grid.setAlpha(45); p.setPen(QPen(grid, 1)); p.setFont(QFont('Segoe UI', 7))
+        for k in range(5):
+            y = T + H * k / 4; p.drawLine(QPointF(L, y), QPointF(L + W, y)); val = mx - rng * k / 4; txt = ('%g' % round(val, 2)); p.setPen(self.fg); p.drawText(QRectF(0, y - 8, L - 4, 16), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, txt); p.setPen(QPen(grid, 1))
+        kind = str(el.get('genre', 'barres')).lower(); X = lambda i: L + W * (i + 0.5) / max(1, n); Y = lambda v: T + H * (1 - (v - mn) / rng)
+        for si, v in enumerate(vals):
+            col = QColor(series[si].get('couleur') or _V39_PAL[si % len(_V39_PAL)])
+            if kind.startswith('courbe') or kind.startswith('ligne'):
+                p.setPen(QPen(col, 2.4)); pts = [QPointF(X(i), Y(x)) for i, x in enumerate(v)]
+                for a, b in zip(pts, pts[1:]): p.drawLine(a, b)
+                p.setBrush(col)
+                for q in pts: p.drawEllipse(q, 3.2, 3.2)
+            else:
+                bw = W / max(1, n) * 0.7 / len(vals); p.setPen(Qt.PenStyle.NoPen); p.setBrush(col)
+                for i, x in enumerate(v): x0 = X(i) - bw * len(vals) / 2 + si * bw; p.drawRoundedRect(QRectF(x0, Y(max(x, 0)), bw * 0.92, max(1, Y(min(x, 0)) - Y(max(x, 0)))), 3, 3)
+        p.setPen(self.fg); p.setFont(QFont('Segoe UI', 7))
+        for i, lab in enumerate(labels[:n]): p.drawText(QRectF(X(i) - 30, T + H + 4, 60, 14), Qt.AlignmentFlag.AlignCenter, lab[:10])
+        if len(series) > 1 or (series and series[0].get('nom')):
+            x = L
+            for si, s in enumerate(series):
+                col = QColor(s.get('couleur') or _V39_PAL[si % len(_V39_PAL)]); p.setBrush(col); p.setPen(Qt.PenStyle.NoPen); p.drawRoundedRect(QRectF(x, self.height() - 12, 9, 9), 2, 2); p.setPen(self.fg); nm = str(s.get('nom', '')); p.drawText(QRectF(x + 12, self.height() - 14, 90, 13), Qt.AlignmentFlag.AlignLeft, nm); x += 20 + 6 * len(nm)
+
+
+class _V39VisualCard(QFrame):
+    def __init__(self, spec, files, fg, acc, on_file, parent=None):
+        super().__init__(parent); self.spec = spec
+        mid = QColor(fg); mid.setAlpha(150); self.mut = 'rgba(%d,%d,%d,0.72)' % (QColor(fg).red(), QColor(fg).green(), QColor(fg).blue())
+        self.setObjectName('V39Card'); self.setStyleSheet('#V39Card{background:rgba(148,163,184,0.10);border:1px solid rgba(148,163,184,0.38);border-radius:14px;}QLabel{background:transparent;}')
+        v = QVBoxLayout(self); v.setContentsMargins(14, 12, 14, 14); v.setSpacing(8)
+        t = QLabel(str(spec.get('titre') or spec.get('title') or '')); t.setWordWrap(True); t.setStyleSheet('color:%s;font-weight:800;font-size:11pt;' % fg)
+        if t.text(): v.addWidget(t)
+        bd = spec.get('badge')
+        if bd:
+            bg, tc = _V39_BADGE.get(str(spec.get('badge_couleur', 'vert')).lower(), _V39_BADGE['vert']); bl = QLabel(str(bd)); bl.setStyleSheet('background:%s;color:%s;border-radius:9px;padding:2px 10px;font-weight:700;font-size:8pt;' % (bg, tc)); bl.setWordWrap(True)
+            bl.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed); v.addWidget(bl, 0, Qt.AlignmentFlag.AlignLeft)
+        for el in (spec.get('elements') or spec.get('items') or [])[:30]:
+            try: self._add(v, el, files, fg, acc, on_file)
+            except Exception as e: _v21_log('Carte visuelle V39 : ' + repr(e))
+    def _lab(self, text, css, align=None):
+        l = QLabel(str(text)); l.setWordWrap(True); l.setStyleSheet(css); l.setTextFormat(Qt.TextFormat.PlainText)
+        if align: l.setAlignment(align)
+        return l
+    def _add(self, v, el, files, fg, acc, on_file):
+        if isinstance(el, str): el = {'type': 'texte', 'texte': el}
+        ty = str(el.get('type', 'texte')).lower(); C = Qt.AlignmentFlag.AlignHCenter
+        if ty in ('etape', 'étape', 'step'):
+            row = QHBoxLayout(); row.addStretch(); ic = _V39_ICON.get(str(el.get('icone', '')).lower())
+            if ic:
+                il = QLabel(); il.setPixmap(_v24_pixmap(ic, fg, 20)) if _v24_pixmap(ic, fg, 20) is not None else None; row.addWidget(il)
+            row.addWidget(self._lab(el.get('titre', ''), 'color:%s;font-weight:700;font-size:10.5pt;' % fg)); row.addStretch(); v.addLayout(row)
+            if el.get('texte'): v.addWidget(self._lab(el['texte'], 'color:%s;font-size:8.5pt;' % self.mut, C))
+        elif ty in ('fleche', 'flèche', 'arrow'):
+            v.addWidget(self._lab('↓', 'color:#16a34a;font-size:15pt;font-weight:800;', C))
+        elif ty in ('bloc', 'boite', 'boîte', 'box'):
+            f = QFrame(); f.setStyleSheet('QFrame{background:rgba(148,163,184,0.18);border-radius:10px;}QLabel{background:transparent;}'); fl = QVBoxLayout(f); fl.setContentsMargins(12, 9, 12, 9); fl.setSpacing(2)
+            fl.addWidget(self._lab(el.get('titre', ''), 'color:%s;font-weight:700;' % fg))
+            if el.get('texte'): fl.addWidget(self._lab(el['texte'], 'color:%s;font-size:8.5pt;' % self.mut))
+            v.addWidget(f)
+        elif ty in ('texte', 'text'): v.addWidget(self._lab(el.get('texte', ''), 'color:%s;' % fg))
+        elif ty in ('titre', 'section'): v.addWidget(self._lab(el.get('texte') or el.get('titre', ''), 'color:%s;font-weight:700;font-size:10pt;padding-top:4px;' % fg))
+        elif ty == 'liste':
+            for it in (el.get('items') or [])[:20]: v.addWidget(self._lab('•  ' + str(it), 'color:%s;' % fg))
+        elif ty in ('etiquettes', 'étiquettes', 'tags'):
+            row = QHBoxLayout()
+            for it in (el.get('items') or [])[:8]:
+                l = QLabel(str(it)); l.setStyleSheet('background:rgba(37,99,235,0.18);color:%s;border-radius:9px;padding:2px 9px;font-size:8.5pt;' % fg); row.addWidget(l)
+            row.addStretch(); v.addLayout(row)
+        elif ty in ('tableau', 'table'):
+            cols = [str(c) for c in (el.get('colonnes') or [])]; rows = el.get('lignes') or []
+            html = '<table cellspacing="0" cellpadding="5" width="100%" style="border-collapse:collapse;">'
+            if cols: html += '<tr>' + ''.join('<th align="left" style="border-bottom:2px solid #94a3b8;">%s</th>' % _v39_xml(c) for c in cols) + '</tr>'
+            for r in rows[:40]: html += '<tr>' + ''.join('<td style="border-bottom:1px solid rgba(148,163,184,0.5);">%s</td>' % _v39_xml(c) for c in (r if isinstance(r, list) else [r])) + '</tr>'
+            l = QLabel(html + '</table>'); l.setTextFormat(Qt.TextFormat.RichText); l.setStyleSheet('color:%s;' % fg); l.setWordWrap(True); v.addWidget(l)
+        elif ty in ('graphique', 'chart'): v.addWidget(_V39Chart(el, fg))
+        elif ty == 'svg':
+            from PySide6.QtSvgWidgets import QSvgWidget
+            w = QSvgWidget(); w.load(QByteArray(str(el.get('svg', '')).encode('utf-8'))); r = w.renderer(); sz = r.defaultSize()
+            if sz.width() > 0: w.setFixedSize(min(460, sz.width()), int(min(460, sz.width()) * sz.height() / sz.width()))
+            v.addWidget(w, 0, C)
+        elif ty in ('liens', 'telechargements', 'téléchargements', 'links'):
+            if el.get('titre'): v.addWidget(self._lab(el['titre'], 'color:%s;font-weight:700;padding-top:6px;' % fg))
+            for it in (el.get('items') or [])[:10]:
+                if isinstance(it, str): it = {'texte': it, 'fichier': it}
+                b = QLabel(str(it.get('texte') or it.get('fichier', ''))); b.setWordWrap(True); b.setCursor(Qt.CursorShape.PointingHandCursor)
+                b.setStyleSheet('QLabel{color:%s;padding:4px 0;font-size:9.5pt;border-bottom:1px dotted %s;}QLabel:hover{color:%s;}' % (fg, fg, acc)); b.setTextFormat(Qt.TextFormat.PlainText)
+                fn = _v39_safe_name(it.get('fichier', '')); b.mousePressEvent = (lambda ev, fn=fn: on_file(fn)); v.addWidget(b)
+
+
+def _v39_msg_cards(self):
+    if getattr(self, '_v39_done', False) or self.role != 'assistant': return
+    raw = self.v22_raw_text or ''
+    if '[UNO_FICHIER' not in raw and '[UNO_VISUEL]' not in raw: self._v39_done = True; return
+    files = _v39_parse_files(raw); vis = _v39_parse_visuals(raw)
+    self._v39_done = True
+    if not files and not vis: return
+    c = self._bubble_colors(); fg = _v29_text_on(c['ai_bg']); acc = _v28_palette().get('accent', '#2563eb'); cards = {}
+    def on_file(fn):
+        cd = cards.get(fn) or next((cd for k, cd in cards.items() if k.lower() == fn.lower()), None) or (next(iter(cards.values())) if len(cards) == 1 else None)
+        if cd is not None: cd.save()
+    for spec in vis:
+        card = _V39VisualCard(spec, files, fg, acc, on_file); self._outer.insertWidget(self._outer.count() - 1, card)
+    for name, content in files:
+        card = _V39FileCard(name, content, fg, acc); cards[name] = card; self._outer.insertWidget(self._outer.count() - 1, card)
+    QTimer.singleShot(0, self.refresh_responsive_size); QTimer.singleShot(150, self.refresh_responsive_size)
+
+
+_v39_style_prev = AIMessageWidget.apply_v22_style
+
+
+def _v39_apply_style(self):
+    _v39_style_prev(self)
+    try: _v39_msg_cards(self)
+    except Exception as e: _v21_log('Cartes IA V39 : ' + repr(e))
+
+
+AIMessageWidget.apply_v22_style = _v39_apply_style
+
+_V39_FILES_HELP = ('FICHIERS À TÉLÉCHARGER : tu peux fournir à l’utilisateur des fichiers qu’il télécharge d’un clic (TXT, PDF, ZIP, DOCX, XLSX, CSV, INO, SVG, PNG, MD, JSON, HTML, etc.). '
+    'Écris, sans balises Markdown autour : [UNO_FICHIER nom="rapport.pdf"]contenu[/UNO_FICHIER]. '
+    'Le contenu dépend du format : texte brut pour txt/ino/csv/json/md/html/py… ; pour pdf et docx, du texte Markdown (titres #, listes -, **gras**) ou du HTML simple ; '
+    'pour xlsx, un tableau CSV ; pour png/jpg, un code SVG complet ; pour zip, plusieurs fichiers séparés par des lignes "=== chemin/nom.ext ===" suivies de leur contenu. '
+    'Tu peux envoyer plusieurs fichiers dans un même message. Écris aussi une courte phrase d’introduction. '
+    'CARTES VISUELLES : pour expliquer un fonctionnement, un schéma, des étapes, un tableau ou un graphique, tu peux afficher une carte graphique avec UN bloc : '
+    '[UNO_VISUEL]{"titre":"Titre","badge":"Prêt","badge_couleur":"vert","elements":[...]}[/UNO_VISUEL]. '
+    'Éléments possibles : {"type":"etape","icone":"code|web|fichier|dossier|zip|puce|ia|eclair|engrenage|sd|ok|alerte","titre":"…","texte":"…"} ; {"type":"fleche"} ; {"type":"bloc","titre":"…","texte":"…"} ; '
+    '{"type":"texte","texte":"…"} ; {"type":"liste","items":["…"]} ; {"type":"etiquettes","items":["…"]} ; {"type":"tableau","colonnes":["A","B"],"lignes":[["1","2"]]} ; '
+    '{"type":"graphique","genre":"barres|courbe","labels":["Lun","Mar"],"series":[{"nom":"Température","valeurs":[20,22]}]} ; {"type":"svg","svg":"<svg …>"} ; '
+    '{"type":"liens","titre":"Télécharger","items":[{"texte":"Le ZIP complet","fichier":"projet.zip"}]} (le "fichier" doit être un nom de [UNO_FICHIER] du même message). '
+    'Utilise ces cartes quand elles aident vraiment ; sinon réponds en texte normal.')
+_v39_bc_prev = _v35_build_context
+
+
+def _v39_build_context(self):
+    return _v39_bc_prev(self) + '\n\n' + _V39_FILES_HELP
+
+
+_v35_build_context = _v39_build_context; AIPanel.build_context = _v39_build_context
+# =====================================================================
+from PySide6.QtWidgets import QTableWidget, QTableWidgetItem
+# V39 — 5. Paramètres développeur : ports (nombre, noms, rôle), images du schéma
+#        (visuel / électricien) et points de liaison placés sur les images
+# =====================================================================
+_V39_SCHEMA_FILE = INTEGRATED_FILE.parent / 'schemas_blocs.json'
+_V39_ROLES = [('sig', 'Signal (broche Arduino)'), ('vcc', 'Alimentation +5 V'), ('gnd', 'Masse (GND)')]
+_V39_SCH_CACHE = {'data': None}
+
+
+def _v39_schemas():
+    if _V39_SCH_CACHE['data'] is None:
+        try: _V39_SCH_CACHE['data'] = json.loads(_V39_SCHEMA_FILE.read_text(encoding='utf-8'))
+        except Exception: _V39_SCH_CACHE['data'] = {}
+    return _V39_SCH_CACHE['data']
+
+
+def _v39_save_schemas():
+    try: _V39_SCHEMA_FILE.write_text(json.dumps(_v39_schemas(), ensure_ascii=False), encoding='utf-8')
+    except Exception as e: _v21_log('Schémas blocs V39 : ' + repr(e))
+
+
+def _v39_schema_for(kind):
+    d = _v39_schemas().get(kind)
+    return d if d and d.get('ports') else None
+
+
+class _V39PointCanvas(QWidget):
+    changed = Signal()
+    def __init__(self, pm, pts, names, parent=None):
+        super().__init__(parent); self.pm = pm; self.pts = pts; self.names = names; self.cur = 0; self.drag = None; self.setMinimumSize(520, 360); self.setMouseTracking(True)
+    def _rect(self):
+        s = min(self.width() / max(1, self.pm.width()), self.height() / max(1, self.pm.height())); w, h = self.pm.width() * s, self.pm.height() * s
+        return QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
+    def paintEvent(self, e):
+        p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.fillRect(self.rect(), QColor('#0b1220')); r = self._rect(); p.drawPixmap(r.toRect(), self.pm)
+        p.setFont(QFont('Segoe UI', 8, QFont.Weight.Bold))
+        for i, pt in enumerate(self.pts):
+            if pt is None: continue
+            c = QPointF(r.x() + pt[0] * r.width(), r.y() + pt[1] * r.height()); sel = i == self.cur
+            p.setPen(QPen(QColor('#ffffff'), 2)); p.setBrush(QColor('#f59e0b') if sel else QColor('#ef4444')); p.drawEllipse(c, 7, 7)
+            t = '%d · %s' % (i + 1, self.names[i]); tw = p.fontMetrics().horizontalAdvance(t) + 10; bg = QRectF(c.x() + 10, c.y() - 10, tw, 20)
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(15, 23, 42, 220)); p.drawRoundedRect(bg, 6, 6); p.setPen(QColor('#f8fafc')); p.drawText(bg, Qt.AlignmentFlag.AlignCenter, t)
+    def _norm(self, pos):
+        r = self._rect(); return (min(1, max(0, (pos.x() - r.x()) / r.width())), min(1, max(0, (pos.y() - r.y()) / r.height())))
+    def _hit(self, pos):
+        r = self._rect()
+        for i, pt in enumerate(self.pts):
+            if pt and (QPointF(r.x() + pt[0] * r.width(), r.y() + pt[1] * r.height()) - QPointF(pos)).manhattanLength() < 14: return i
+        return None
+    def mousePressEvent(self, e):
+        pos = e.position()
+        if e.button() == Qt.MouseButton.RightButton:
+            i = self._hit(pos)
+            if i is not None: self.pts[i] = None; self.cur = i; self.changed.emit(); self.update()
+            return
+        i = self._hit(pos)
+        if i is not None: self.drag = i; self.cur = i; self.changed.emit(); self.update(); return
+        if self.cur is not None and 0 <= self.cur < len(self.pts) and self._rect().contains(pos):
+            self.pts[self.cur] = self._norm(pos)
+            nxt = next((k for k in range(len(self.pts)) if self.pts[k] is None), None)
+            self.cur = nxt if nxt is not None else self.cur; self.changed.emit(); self.update()
+    def mouseMoveEvent(self, e):
+        if self.drag is not None: self.pts[self.drag] = self._norm(e.position()); self.update()
+    def mouseReleaseEvent(self, e):
+        if self.drag is not None: self.drag = None; self.changed.emit()
+
+
+class V39PointEditor(QDialog):
+    def __init__(self, parent, title, b64, names, pts):
+        super().__init__(parent); self.setWindowTitle(title); self.resize(980, 640); self.setStyleSheet(_dialog_style()); _v36_dark_bg(self)
+        pm = _v38_pixmap_from_b64(b64) or QPixmap(400, 300); self.names = names
+        v = QVBoxLayout(self); v.setContentsMargins(14, 12, 14, 12)
+        t = QLabel('Placer les points de liaison'); t.setStyleSheet('font-size:13pt;font-weight:700;'); v.addWidget(t)
+        h = QLabel('1. Choisissez un port dans la liste.   2. Cliquez sur l’image à l’endroit où le fil doit se brancher.   Glisser = déplacer un point · Clic droit = l’enlever.'); h.setWordWrap(True); h.setStyleSheet('color:#94a3b8;'); v.addWidget(h)
+        body = QHBoxLayout(); self.lst = QListWidget(); self.lst.setFixedWidth(240); body.addWidget(self.lst)
+        self.cv = _V39PointCanvas(pm, [tuple(p) if p else None for p in pts], names); body.addWidget(self.cv, 1); v.addLayout(body, 1)
+        br = QHBoxLayout(); br.addStretch(); c = QPushButton('Annuler'); c.clicked.connect(self.reject); ok = QPushButton('Valider'); ok.setObjectName('primary'); ok.clicked.connect(self.accept); br.addWidget(c); br.addWidget(ok); v.addLayout(br)
+        self.lst.currentRowChanged.connect(lambda i: (setattr(self.cv, 'cur', i), self.cv.update()) if i >= 0 else None); self.cv.changed.connect(self.sync); self.sync()
+    def sync(self):
+        self.lst.blockSignals(True); self.lst.clear()
+        for i, n in enumerate(self.names): self.lst.addItem(('✔ ' if self.cv.pts[i] else '○ ') + '%d · %s' % (i + 1, n))
+        self.lst.setCurrentRow(self.cv.cur if self.cv.cur is not None else 0); self.lst.blockSignals(False)
+    def points(self): return [list(p) if p else None for p in self.cv.pts]
+
+
+_v39_dev_init_prev = DeveloperDialog.__init__
+
+
+def _v39_dev_init(self, parent):
+    self._v39_loading = False; self._v39_cur = {'ports': [], 'img_visuel': '', 'img_elec': ''}
+    _v39_dev_init_prev(self, parent)
+    try:
+        self.resize(1080, 860); grp = QGroupBox('Schéma électronique : ports et images'); grp.setStyleSheet('QGroupBox{border:1px solid #334155;border-radius:8px;margin-top:10px;padding:10px 8px 8px 8px;font-weight:700;color:#e2e8f0;}QGroupBox::title{subcontrol-origin:margin;left:10px;padding:0 4px;}')
+        g = QVBoxLayout(grp); g.setSpacing(6)
+        top = QHBoxLayout(); top.addWidget(QLabel('Nombre de ports :')); self._v39_n = QSpinBox(); self._v39_n.setRange(0, 40); top.addWidget(self._v39_n); top.addStretch()
+        hint = QLabel('0 = dessin automatique de UNO Studio'); hint.setStyleSheet('color:#94a3b8;font-weight:400;'); top.addWidget(hint); g.addLayout(top)
+        self._v39_tab = QTableWidget(0, 2); self._v39_tab.setHorizontalHeaderLabels(['Nom du port', 'Rôle']); self._v39_tab.horizontalHeader().setStretchLastSection(True); self._v39_tab.setColumnWidth(0, 170); self._v39_tab.setMinimumHeight(130); self._v39_tab.setMaximumHeight(190); g.addWidget(self._v39_tab)
+        for key, label in (('visuel', 'Image du schéma visuel'), ('elec', 'Image du schéma électricien')):
+            row = QHBoxLayout(); th = QLabel(); th.setFixedSize(84, 56); th.setStyleSheet('background:#050b14;border:1px solid #334155;border-radius:6px;'); th.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            b1 = QPushButton('🖼  ' + label + '…'); b2 = QPushButton('◎ Placer les points'); b3 = QPushButton('✕'); b3.setFixedWidth(30); b3.setToolTip('Retirer cette image')
+            row.addWidget(th); row.addWidget(b1, 1); row.addWidget(b2); row.addWidget(b3); g.addLayout(row)
+            setattr(self, '_v39_th_' + key, th)
+            b1.clicked.connect(lambda _=False, k=key, lb=label: self._v39_pick(k, lb)); b2.clicked.connect(lambda _=False, k=key: self._v39_points(k)); b3.clicked.connect(lambda _=False, k=key: self._v39_clear(k))
+        hl = QLabel('Les ports et les images sont utilisés par le schéma électronique pour ce bloc (visuel ou électricien selon le style choisi).'); hl.setWordWrap(True); hl.setStyleSheet('color:#94a3b8;font-weight:400;'); g.addWidget(hl)
+        right = self.layout().itemAt(1).layout().itemAt(1).layout(); right.insertWidget(right.count() - 1, grp)
+        self._v39_n.valueChanged.connect(self._v39_resize)
+        self.list.itemSelectionChanged.connect(self._v39_load)
+        self._v39_load()
+    except Exception as e: _v21_log('Développeur V39 : ' + repr(e))
+
+
+def _v39_cur_kind(self):
+    i = self.list.currentRow(); return self.keys[i] if 0 <= i < len(getattr(self, 'keys', [])) else None
+
+
+def _v39_collect(self):
+    c = self._v39_cur; ports = c['ports']
+    for r, p in enumerate(ports[:self._v39_tab.rowCount()]):
+        it = self._v39_tab.item(r, 0); cb = self._v39_tab.cellWidget(r, 1)
+        if it: p['nom'] = it.text().strip() or 'P%d' % (r + 1)
+        if cb: p['role'] = _V39_ROLES[cb.currentIndex()][0]
+    return c
+
+
+def _v39_resize(self, n):
+    if self._v39_loading: return
+    c = _v39_collect(self); ports = c['ports']
+    while len(ports) < n: ports.append({'nom': 'P%d' % (len(ports) + 1), 'role': 'sig', 'v': None, 'e': None})
+    del ports[n:]; self._v39_fill()
+
+
+def _v39_fill(self):
+    self._v39_loading = True; t = self._v39_tab; ports = self._v39_cur['ports']; t.setRowCount(len(ports))
+    for r, p in enumerate(ports):
+        t.setItem(r, 0, QTableWidgetItem(p.get('nom', 'P%d' % (r + 1)))); cb = QComboBox(); cb.addItems([l for _, l in _V39_ROLES]); cb.setCurrentIndex([k for k, _ in _V39_ROLES].index(p.get('role', 'sig')) if p.get('role', 'sig') in dict(_V39_ROLES) else 0); t.setCellWidget(r, 1, cb)
+    self._v39_n.setValue(len(ports))
+    for key, fld in (('visuel', 'img_visuel'), ('elec', 'img_elec')):
+        th = getattr(self, '_v39_th_' + key); pm = _v38_pixmap_from_b64(self._v39_cur.get(fld))
+        if pm: th.setPixmap(pm.scaled(82, 54, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)); th.setToolTip('')
+        else: th.setPixmap(QPixmap()); th.setText('aucune')
+    self._v39_loading = False
+
+
+def _v39_load(self):
+    k = _v39_cur_kind(self)
+    if k is None or not hasattr(self, '_v39_n'): return
+    prev = getattr(self, '_v39_last', None)
+    if prev and prev != k and not self._v39_loading:
+        try: self._v39_store(prev)
+        except Exception: pass
+    self._v39_last = k; d = _v39_schemas().get(k) or {}
+    self._v39_cur = json.loads(json.dumps({'ports': d.get('ports', []), 'img_visuel': d.get('img_visuel', ''), 'img_elec': d.get('img_elec', '')}))
+    self._v39_fill()
+
+
+def _v39_store(self, k=None):
+    k = k or _v39_cur_kind(self)
+    if not k: return
+    c = _v39_collect(self); sch = _v39_schemas()
+    if c['ports'] or c.get('img_visuel') or c.get('img_elec'): sch[k] = c
+    else: sch.pop(k, None)
+    _v39_save_schemas()
+
+
+def _v39_pick(self, key, label):
+    dlg = V38ImagePicker(self, label)
+    if dlg.exec() != QDialog.DialogCode.Accepted or not dlg.selected_path: return
+    b = _v38_image_to_b64(dlg.selected_path, 900, 700)
+    if not b: QMessageBox.warning(self, 'Image', 'Cette image n’a pas pu être lue.'); return
+    _v39_collect(self); self._v39_cur['img_' + key] = b; self._v39_fill()
+
+
+def _v39_clear(self, key): _v39_collect(self); self._v39_cur['img_' + key] = ''; self._v39_fill()
+
+
+def _v39_points(self, key):
+    c = _v39_collect(self); b = c.get('img_' + key)
+    if not c['ports']: QMessageBox.information(self, 'Points de liaison', 'Indiquez d’abord le nombre de ports et leurs noms.'); return
+    if not b: QMessageBox.information(self, 'Points de liaison', 'Choisissez d’abord une image pour ce schéma.'); return
+    fld = 'v' if key == 'visuel' else 'e'
+    dlg = V39PointEditor(self, 'Points de liaison — ' + ('schéma visuel' if key == 'visuel' else 'schéma électricien'), b, [p['nom'] for p in c['ports']], [p.get(fld) for p in c['ports']])
+    if dlg.exec() == QDialog.DialogCode.Accepted:
+        for p, pt in zip(c['ports'], dlg.points()): p[fld] = pt
+
+
+DeveloperDialog.__init__ = _v39_dev_init
+for _n in ('_v39_collect', '_v39_load', '_v39_store', '_v39_fill', '_v39_resize', '_v39_pick', '_v39_clear', '_v39_points'): setattr(DeveloperDialog, _n, globals()[_n])
+_v39_dev_save_prev = DeveloperDialog.save_selected
+
+
+def _v39_dev_save(self):
+    try: self._v39_store()
+    except Exception as e: _v21_log('Enregistrement schéma V39 : ' + repr(e))
+    return _v39_dev_save_prev(self)
+
+
+DeveloperDialog.save_selected = _v39_dev_save
+
+# ---------- utilisation dans le schéma ----------
+_v39_spec_prev = _v34_spec
+
+
+def _v34_spec(n):
+    sc = _v39_schema_for(n.kind)
+    if sc:
+        T = _V34Term; terms = []
+        for i, p in enumerate(sc['ports']):
+            r = p.get('role', 'sig'); nm = p.get('nom', 'P%d' % (i + 1))
+            terms.append(T(nm, r, 'port_%d' % i) if r == 'sig' else T(nm, r))
+        ctype = 'v39img' if (sc.get('img_visuel') or sc.get('img_elec')) else 'module'
+        return ctype, n.title, terms
+    return _v39_spec_prev(n)
+
+
+_V39_PM = {}
+
+
+def _v39_pm(kind, style):
+    sc = _v39_schema_for(kind) or {}; b = sc.get('img_elec' if style == 'elec' else 'img_visuel') or sc.get('img_visuel') or sc.get('img_elec'); fld = 'e' if (style == 'elec' and sc.get('img_elec')) or (style != 'elec' and not sc.get('img_visuel')) else 'v'
+    if not b: return None, fld
+    key = (kind, hash(b)); pm = _V39_PM.get(key)
+    if pm is None: pm = _v38_pixmap_from_b64(b); _V39_PM[key] = pm
+    return pm, fld
+
+
+_v39_size_prev = _v34_unit_size
+
+
+def _v34_unit_size(u):
+    if u.ctype == 'v39img':
+        pm, _ = _v39_pm(u.kind, 'visuel')
+        if pm is not None: w = 260; return w, int(w * pm.height() / max(1, pm.width())) + 26
+    return _v39_size_prev(u)
+
+
+_v39_tl_prev = _V34UnitItem.term_local
+
+
+def _v39_term_local(self, t):
+    u = self.u
+    if u.ctype == 'v39img':
+        sc = _v39_schema_for(u.kind) or {}; pm, fld = _v39_pm(u.kind, self.ctx.style); idx = u.terms.index(t); ports = sc.get('ports', [])
+        pt = ports[idx].get(fld) if idx < len(ports) else None
+        if pt: return QPointF(pt[0] * self.w, 26 + pt[1] * (self.h - 26))
+        return QPointF(0, 36 + 22 * idx)
+    return _v39_tl_prev(self, t)
+
+
+_V34UnitItem.term_local = _v39_term_local
+_v39_paint_prev = _V34UnitItem.paint
+
+
+def _v39_paint(self, p, opt, w):
+    u = self.u
+    if u.ctype != 'v39img': return _v39_paint_prev(self, p, opt, w)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform); el = self.ctx.style == 'elec'
+    if self.isSelected(): p.setPen(QPen(QColor('#f59e0b'), 2, Qt.PenStyle.DashLine)); p.setBrush(Qt.BrushStyle.NoBrush); p.drawRoundedRect(QRectF(-46, -4, self.w + 50, self.h + 8), 8, 8)
+    pm, fld = _v39_pm(u.kind, self.ctx.style); R = QRectF(0, 26, self.w, self.h - 26)
+    p.setPen(QColor('#1e3a8a') if el else QColor('#e2e8f0')); p.setFont(QFont('Segoe UI', 9, QFont.Weight.Bold)); p.drawText(QRectF(0, 2, self.w, 22), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, u.title)
+    if pm is not None:
+        p.setPen(QPen(QColor('#cbd5e1'), 1)); p.setBrush(QColor('#ffffff') if el else QColor(255, 255, 255, 18)); p.drawRoundedRect(R, 6, 6); p.drawPixmap(R.toRect(), pm)
+    for t in u.terms:
+        lp = self.term_local(t); col = {'sig': QColor('#f59e0b') if t.pin else QColor('#ef4444'), 'vcc': QColor('#dc2626'), 'gnd': QColor('#111827')}.get(t.role, QColor('#f59e0b'))
+        p.setPen(QPen(QColor('#ffffff'), 1.5)); p.setBrush(col); p.drawEllipse(lp, 5, 5)
+        txt = t.label + (' → ' + t.pin if t.role == 'sig' and t.pin else ''); fm = p.fontMetrics(); tw = fm.horizontalAdvance(txt) + 8
+        bx = lp.x() + 8 if lp.x() + 8 + tw < self.w + 40 else lp.x() - 8 - tw
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(15, 23, 42, 215)); p.drawRoundedRect(QRectF(bx, lp.y() - 8, tw, 16), 5, 5); p.setPen(QColor('#f8fafc')); p.setFont(QFont('Segoe UI', 7)); p.drawText(QRectF(bx, lp.y() - 8, tw, 16), Qt.AlignmentFlag.AlignCenter, txt)
+    if not u.powered: p.setPen(QPen(QColor('#ef4444'), 2)); p.setFont(QFont('Segoe UI', 8, QFont.Weight.Bold)); p.drawText(QRectF(0, self.h - 16, self.w, 14), Qt.AlignmentFlag.AlignCenter, '⚠ non alimenté')
+
+
+_V34UnitItem.paint = _v39_paint
+# =====================================================================
+from PySide6.QtWidgets import QProgressDialog, QProgressBar
+# V39 — 6. Compte Google (Firebase « uno-studio » : même compte, mêmes projets que UNO Studio Web)
+#   OAuth « application de bureau » + PKCE (navigateur système) -> jeton Firebase (signInWithIdp)
+#   -> API REST Firestore : users/{uid}/projects et users/{uid}/projectIndex
+#   Aucun compte de service n'est embarqué : ce sont les règles de sécurité Firestore qui protègent les données.
+# =====================================================================
+import http.server as _v39_http
+import urllib.parse as _v39_up
+import uuid as _v39_uuid
+
+_V39_CFG_FILE = DATA_DIR / 'firebase_desktop.json'
+_V39_SESSION_FILE = DATA_DIR / 'google_session.json'
+_V39_BACKUP_DIR = DATA_DIR / 'sauvegardes_cloud'
+_V39_PROJECT_ID = 'uno-studio'
+_V39_SERVICE = 'UNO Studio Google'
+
+
+# >>> IDENTIFIANTS INTÉGRÉS À L'APPLICATION (à renseigner une seule fois par le développeur) <<<
+_V39_EMBEDDED = {
+    'project_id': 'uno-studio',          # projet Firebase
+    'region': 'europe-west9',            # région Firestore (information)
+    'api_key': '',                       # clé API Web Firebase  (AIza...)
+    'client_id': '',                     # ID client OAuth « Application de bureau » (...apps.googleusercontent.com)
+    'client_secret': '',                 # secret de ce client OAuth de bureau (GOCSPX-...)
+}
+
+
+def _v39_cfg():
+    d = {'api_key': '', 'client_id': '', 'client_secret': '', 'project_id': _V39_PROJECT_ID}
+    d.update({k: v for k, v in _V39_EMBEDDED.items() if v})
+    try: d.update(json.loads(_V39_CFG_FILE.read_text(encoding='utf-8')))
+    except Exception: pass
+    for k, env in (('api_key', 'UNO_FIREBASE_API_KEY'), ('client_id', 'UNO_GOOGLE_CLIENT_ID'), ('client_secret', 'UNO_GOOGLE_CLIENT_SECRET')):
+        if os.environ.get(env): d[k] = os.environ[env]
+    return d
+
+
+def _v39_cfg_save(d):
+    _V39_CFG_FILE.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding='utf-8')
+
+
+def _v39_configured():
+    c = _v39_cfg(); return bool(c['api_key'].strip() and c['client_id'].strip())
+
+
+class _V39Error(Exception):
+    pass
+
+
+def _v39_explain(e):
+    """Erreur technique -> message clair en français."""
+    if isinstance(e, _V39Error): return str(e)
+    if isinstance(e, urllib.error.HTTPError):
+        try: body = e.read().decode('utf-8', 'ignore'); j = json.loads(body)
+        except Exception: body = ''; j = {}
+        err = j.get('error') if isinstance(j, dict) else None
+        msg = (err.get('message') if isinstance(err, dict) else err) or ''; st = (err.get('status') if isinstance(err, dict) else '') or ''; desc = j.get('error_description', '') if isinstance(j, dict) else ''
+        key = ' '.join([str(msg), str(st), str(desc)])
+        table = [('redirect_uri_mismatch', 'Google refuse l’adresse de retour : l’identifiant OAuth doit être de type « Application de bureau ».'),
+                 ('invalid_client', 'L’identifiant client Google (ou son secret) est incorrect. Vérifiez la configuration du compte Google.'),
+                 ('invalid_grant', 'Le code de connexion a expiré ou a déjà été utilisé. Recommencez la connexion.'),
+                 ('access_denied', 'La connexion a été refusée sur la page Google.'),
+                 ('OPERATION_NOT_ALLOWED', 'La connexion Google n’est pas activée dans Firebase (Authentication → Méthode de connexion → Google).'),
+                 ('INVALID_IDP_RESPONSE', 'Firebase n’a pas accepté la réponse de Google. Ajoutez l’identifiant client « Application de bureau » dans Firebase : fournisseur Google → ID client de projets externes.'),
+                 ('API_KEY_INVALID', 'La clé API Firebase est incorrecte.'), ('API key not valid', 'La clé API Firebase est incorrecte.'),
+                 ('USER_DISABLED', 'Ce compte a été désactivé.'), ('TOKEN_EXPIRED', 'La session a expiré : reconnectez-vous.'), ('INVALID_REFRESH_TOKEN', 'La session a expiré : reconnectez-vous.'),
+                 ('PERMISSION_DENIED', 'Accès refusé par les règles de sécurité Firestore (chaque utilisateur ne peut lire que ses propres projets).'),
+                 ('NOT_FOUND', 'Élément introuvable dans le cloud (supprimé depuis un autre appareil ?).'), ('RESOURCE_EXHAUSTED', 'Quota Firebase dépassé. Réessayez plus tard.'),
+                 ('FAILED_PRECONDITION', 'conflit'), ('ABORTED', 'conflit'), ('ALREADY_EXISTS', 'conflit'), ('UNAUTHENTICATED', 'La session a expiré : reconnectez-vous.')]
+        for k, t in table:
+            if k.lower() in key.lower(): return t
+        if e.code in (409, 412): return 'conflit'
+        if e.code == 403: return 'Accès refusé (403). Vérifiez les règles Firestore et que l’API Cloud Firestore est activée.'
+        if e.code == 429: return 'Trop de requêtes. Patientez un instant.'
+        return 'Erreur du serveur (%s) %s' % (e.code, (msg or desc)[:200])
+    if isinstance(e, urllib.error.URLError): return 'Impossible de joindre Internet. Vérifiez votre connexion réseau.'
+    if isinstance(e, (TimeoutError, OSError)) and 'timed out' in str(e).lower(): return 'Le serveur met trop de temps à répondre.'
+    return str(e) or e.__class__.__name__
+
+
+def _v39_http_json(url, body=None, headers=None, method=None, timeout=25):
+    h = dict(headers or {})
+    if isinstance(body, dict) and 'Content-Type' not in h: data = json.dumps(body).encode('utf-8'); h['Content-Type'] = 'application/json'
+    elif isinstance(body, (bytes, str)): data = body if isinstance(body, bytes) else body.encode('utf-8')
+    else: data = None
+    req = urllib.request.Request(url, data=data, headers=h, method=method or ('POST' if data is not None else 'GET'))
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        raw = r.read(); return json.loads(raw.decode('utf-8')) if raw else {}
+
+
+# ---------- stockage du jeton de renouvellement ----------
+def _v39_tok_save(uid, token):
+    try:
+        import keyring; keyring.set_password(_V39_SERVICE, 'refresh_token', token); _V39_SESSION_FILE.write_text(json.dumps({'uid': uid, 'keyring': True}), encoding='utf-8'); return
+    except Exception: pass
+    _V39_SESSION_FILE.write_text(json.dumps({'uid': uid, 'refresh': base64.b64encode(token.encode()).decode()}), encoding='utf-8')
+
+
+def _v39_tok_load():
+    try:
+        d = json.loads(_V39_SESSION_FILE.read_text(encoding='utf-8'))
+        if d.get('keyring'):
+            import keyring; return keyring.get_password(_V39_SERVICE, 'refresh_token')
+        return base64.b64decode(d.get('refresh', '')).decode() or None
+    except Exception: return None
+
+
+def _v39_tok_clear():
+    try:
+        import keyring; keyring.delete_password(_V39_SERVICE, 'refresh_token')
+    except Exception: pass
+    try: _V39_SESSION_FILE.unlink()
+    except Exception: pass
+
+
+# ---------- session Firebase ----------
+class _V39Session:
+    uid = email = name = photo = id_token = refresh_token = ''
+    exp = 0.0
+    def logged(self): return bool(self.uid and self.refresh_token)
+    def clear(self): self.uid = self.email = self.name = self.photo = self.id_token = self.refresh_token = ''; self.exp = 0.0
+
+
+_V39_S = _V39Session()
+
+
+def _v39_apply_fb(r):
+    _V39_S.id_token = r['idToken']; _V39_S.refresh_token = r.get('refreshToken') or r.get('refresh_token') or _V39_S.refresh_token
+    _V39_S.uid = r.get('localId') or r.get('user_id') or _V39_S.uid; _V39_S.exp = time.time() + int(r.get('expiresIn') or r.get('expires_in') or 3600)
+    if r.get('email'): _V39_S.email = r['email']
+    if r.get('displayName') is not None and r.get('displayName') != '': _V39_S.name = r['displayName']
+    if r.get('photoUrl'): _V39_S.photo = r['photoUrl']
+
+
+def _v39_refresh():
+    c = _v39_cfg()
+    if not _V39_S.refresh_token: raise _V39Error('Vous n’êtes pas connecté à un compte Google.')
+    r = _v39_http_json('https://securetoken.googleapis.com/v1/token?key=' + _v39_up.quote(c['api_key']), _v39_up.urlencode({'grant_type': 'refresh_token', 'refresh_token': _V39_S.refresh_token}), {'Content-Type': 'application/x-www-form-urlencoded'})
+    _v39_apply_fb({'idToken': r['id_token'], 'refreshToken': r['refresh_token'], 'localId': r['user_id'], 'expiresIn': r['expires_in']}); _v39_tok_save(_V39_S.uid, _V39_S.refresh_token)
+
+
+def _v39_token():
+    if not _V39_S.id_token or time.time() > _V39_S.exp - 90: _v39_refresh()
+    return _V39_S.id_token
+
+
+def _v39_profile():
+    c = _v39_cfg(); r = _v39_http_json('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + _v39_up.quote(c['api_key']), {'idToken': _v39_token()})
+    u = (r.get('users') or [{}])[0]; _V39_S.email = u.get('email', _V39_S.email); _V39_S.name = u.get('displayName', _V39_S.name) or _V39_S.name; _V39_S.photo = u.get('photoUrl', _V39_S.photo)
+
+
+def _v39_login_blocking(cancel):
+    """Ouvre le navigateur, récupère le code (PKCE), l'échange contre un jeton Google puis Firebase."""
+    c = _v39_cfg()
+    if not (c['api_key'].strip() and c['client_id'].strip()): raise _V39Error('Le compte Google n’est pas encore configuré (clé API Firebase et identifiant client OAuth).')
+    verifier = base64.urlsafe_b64encode(secrets.token_bytes(48)).decode().rstrip('='); challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('='); state = secrets.token_urlsafe(16)
+    got = {}
+    class H(_v39_http.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            q = _v39_up.parse_qs(_v39_up.urlparse(self.path).query)
+            if 'code' in q or 'error' in q:
+                got.update({k: v[0] for k, v in q.items()})
+                ok = 'code' in q and q.get('state', [''])[0] == state
+                body = ('<html><head><meta charset="utf-8"><title>UNO Studio</title></head><body style="font-family:Segoe UI,Arial;background:#0f172a;color:#e2e8f0;text-align:center;padding-top:15vh"><h1>%s</h1><p>%s</p></body></html>' % (('Connexion réussie ✔', 'Vous pouvez fermer cet onglet et revenir dans UNO Studio.') if ok else ('Connexion impossible', 'Revenez dans UNO Studio pour voir le détail de l’erreur.'))).encode('utf-8')
+                self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+            else: self.send_response(404); self.end_headers()
+    srv = _v39_http.HTTPServer(('127.0.0.1', 0), H); srv.timeout = 0.4; port = srv.server_address[1]; redirect = 'http://127.0.0.1:%d' % port
+    url = 'https://accounts.google.com/o/oauth2/v2/auth?' + _v39_up.urlencode({'client_id': c['client_id'].strip(), 'redirect_uri': redirect, 'response_type': 'code', 'scope': 'openid email profile', 'code_challenge': challenge,
+                                                                              'code_challenge_method': 'S256', 'state': state, 'prompt': 'select_account'})
+    try:
+        webbrowser.open(url); t0 = time.time()
+        while not got:
+            if cancel.is_set(): raise _V39Error('Connexion annulée.')
+            if time.time() - t0 > 240: raise _V39Error('Délai dépassé : aucune réponse de la page Google (4 minutes). Recommencez.')
+            srv.handle_request()
+    finally:
+        try: srv.server_close()
+        except Exception: pass
+    if got.get('error'): raise _V39Error('Google a refusé la connexion (%s).' % got['error'] if got['error'] != 'access_denied' else 'La connexion a été refusée ou annulée sur la page Google.')
+    if got.get('state') != state: raise _V39Error('Réponse de connexion non reconnue (sécurité). Recommencez.')
+    tok = {'code': got['code'], 'client_id': c['client_id'].strip(), 'redirect_uri': redirect, 'grant_type': 'authorization_code', 'code_verifier': verifier}
+    if c.get('client_secret', '').strip(): tok['client_secret'] = c['client_secret'].strip()
+    r = _v39_http_json('https://oauth2.googleapis.com/token', _v39_up.urlencode(tok), {'Content-Type': 'application/x-www-form-urlencoded'})
+    idt = r.get('id_token')
+    if not idt: raise _V39Error('Google n’a pas fourni de jeton d’identité.')
+    fb = _v39_http_json('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=' + _v39_up.quote(c['api_key'].strip()),
+                        {'postBody': 'id_token=%s&providerId=google.com' % _v39_up.quote(idt), 'requestUri': 'http://localhost', 'returnIdpCredential': True, 'returnSecureToken': True})
+    _V39_S.clear(); _v39_apply_fb(fb)
+    if fb.get('fullName') and not _V39_S.name: _V39_S.name = fb['fullName']
+    _v39_tok_save(_V39_S.uid, _V39_S.refresh_token)
+
+
+def _v39_photo_bytes():
+    if not _V39_S.photo: return b''
+    try:
+        with urllib.request.urlopen(_V39_S.photo, timeout=15) as r: return r.read()
+    except Exception: return b''
+
+
+# ---------- Firestore REST ----------
+class _V39TS(str): pass
+
+
+def _v39_enc(v):
+    if v is None: return {'nullValue': None}
+    if isinstance(v, bool): return {'booleanValue': v}
+    if isinstance(v, int): return {'integerValue': str(v)}
+    if isinstance(v, float): return {'doubleValue': v} if math.isfinite(v) else {'nullValue': None}
+    if isinstance(v, _V39TS): return {'timestampValue': str(v)}
+    if isinstance(v, str): return {'stringValue': v}
+    if isinstance(v, (list, tuple)): return {'arrayValue': {'values': [_v39_enc(x) for x in v]}}
+    if isinstance(v, dict): return {'mapValue': {'fields': {str(k): _v39_enc(x) for k, x in v.items()}}}
+    return {'stringValue': str(v)}
+
+
+def _v39_dec(v):
+    if 'nullValue' in v: return None
+    for k in ('booleanValue', 'stringValue', 'timestampValue'):
+        if k in v: return v[k]
+    if 'integerValue' in v: return int(v['integerValue'])
+    if 'doubleValue' in v: return float(v['doubleValue'])
+    if 'arrayValue' in v: return [_v39_dec(x) for x in v['arrayValue'].get('values', [])]
+    if 'mapValue' in v: return {k: _v39_dec(x) for k, x in v['mapValue'].get('fields', {}).items()}
+    return None
+
+
+def _v39_now(): return _V39TS(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ'))
+
+
+def _v39_base(): return 'projects/%s/databases/(default)/documents' % _v39_cfg().get('project_id', _V39_PROJECT_ID)
+
+
+def _v39_fs(path, method='GET', body=None, query=''):
+    url = 'https://firestore.googleapis.com/v1/' + path + (('?' + query) if query else '')
+    return _v39_http_json(url, body, {'Authorization': 'Bearer ' + _v39_token()}, method)
+
+
+# --- Adaptateur de format : SEUL endroit à ajuster pour coller exactement à serialize() de la version Web ---
+def _v39_pack(d):
+    """Projet UNO Studio Windows -> contenu du champ `data` du document Firestore."""
+    out = dict(d); out['format'] = 'uno-studio'; out['source'] = 'windows'; return out
+
+
+def _v39_unpack(data):
+    """Champ `data` Firestore -> dictionnaire compris par Main.restore()."""
+    if not isinstance(data, dict) or not isinstance(data.get('nodes'), list): raise _V39Error('Ce projet cloud a un format que la version Windows ne sait pas encore lire.')
+    for n in data['nodes']:
+        if not isinstance(n, dict) or 'kind' not in n or 'title' not in n: raise _V39Error('Ce projet cloud a un format que la version Windows ne sait pas encore lire (blocs).')
+    return data
+
+
+def _v39_push_blocking(pid, proj, name, update_time):
+    """Écrit projet + index en une seule transaction. Retourne (id, updateTime)."""
+    uid = _V39_S.uid; _v39_token(); uid = _V39_S.uid; now = _v39_now(); base = _v39_base(); new = not pid; pid = pid or 'projet_' + _v39_uuid.uuid4().hex[:10]
+    nodes = len(proj.get('nodes', []))
+    f_proj = {'name': name, 'data': _v39_pack(proj), 'nodes': nodes, 'updatedAt': now}; f_idx = {'name': name, 'nodes': nodes, 'updatedAt': now}
+    if new: f_proj['createdAt'] = now; f_idx['createdAt'] = now
+    wp = {'update': {'name': '%s/users/%s/projects/%s' % (base, uid, pid), 'fields': {k: _v39_enc(v) for k, v in f_proj.items()}}, 'updateMask': {'fieldPaths': list(f_proj)}}
+    wi = {'update': {'name': '%s/users/%s/projectIndex/%s' % (base, uid, pid), 'fields': {k: _v39_enc(v) for k, v in f_idx.items()}}, 'updateMask': {'fieldPaths': list(f_idx)}}
+    wp['currentDocument'] = {'exists': False} if new else ({'updateTime': update_time} if update_time else {'exists': True})
+    r = _v39_fs(base, 'POST', {'writes': [wp, wi]}, '') if False else _v39_http_json('https://firestore.googleapis.com/v1/%s:commit' % base, {'writes': [wp, wi]}, {'Authorization': 'Bearer ' + _V39_S.id_token})
+    return pid, (r.get('writeResults') or [{}])[0].get('updateTime', '')
+
+
+def _v39_list_blocking():
+    _v39_token(); out = []; tok = ''
+    while True:
+        q = 'pageSize=200&orderBy=' + _v39_up.quote('updatedAt desc') + (('&pageToken=' + _v39_up.quote(tok)) if tok else '')
+        r = _v39_fs('%s/users/%s/projectIndex' % (_v39_base(), _V39_S.uid), 'GET', None, q)
+        for d in r.get('documents', []):
+            f = {k: _v39_dec(v) for k, v in d.get('fields', {}).items()}; f['id'] = d['name'].rsplit('/', 1)[-1]; out.append(f)
+        tok = r.get('nextPageToken', '')
+        if not tok or len(out) > 1000: break
+    return out
+
+
+def _v39_get_blocking(pid):
+    _v39_token(); d = _v39_fs('%s/users/%s/projects/%s' % (_v39_base(), _V39_S.uid, pid)); f = {k: _v39_dec(v) for k, v in d.get('fields', {}).items()}
+    return f, d.get('updateTime', '')
+
+
+def _v39_delete_blocking(pid):
+    _v39_token(); base = _v39_base(); uid = _V39_S.uid
+    _v39_http_json('https://firestore.googleapis.com/v1/%s:commit' % base, {'writes': [{'delete': '%s/users/%s/projects/%s' % (base, uid, pid)}, {'delete': '%s/users/%s/projectIndex/%s' % (base, uid, pid)}]}, {'Authorization': 'Bearer ' + _V39_S.id_token})
+
+
+# ---------- exécution en arrière-plan ----------
+class _V39Bus(QObject):
+    done = Signal(object, object, object)
+
+
+_V39_BUS = [None]
+
+
+def _v39_run(fn, ok=None, err=None):
+    if _V39_BUS[0] is None:
+        _V39_BUS[0] = _V39Bus(); _V39_BUS[0].done.connect(lambda cb, a, b: cb(a, b))
+    bus = _V39_BUS[0]
+    def work():
+        try: r = fn(); bus.done.emit(lambda a, b: ok(r) if ok else None, None, None)
+        except Exception as e:
+            _v21_log('Google V39 : ' + repr(e)); ex = e; bus.done.emit(lambda a, b: err(ex) if err else None, None, None)
+    threading.Thread(target=work, daemon=True).start()
+
+
+# ---------- bouton rond du compte ----------
+class _V39Avatar(QPushButton):
+    def __init__(self, parent=None):
+        super().__init__(parent); self.setFixedSize(30, 30); self.setCursor(Qt.CursorShape.PointingHandCursor); self.pm = None; self.online = False; self.busy = False; self.setFlat(True); self.setToolTip('Compte Google : se connecter')
+    def set_state(self, pm, online, tip): self.pm = pm; self.online = online; self.setToolTip(tip); self.update()
+    def paintEvent(self, e):
+        p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); r = QRectF(2, 2, 26, 26); path = QPainterPath(); path.addEllipse(r)
+        if self.pm is not None:
+            p.setClipPath(path); p.drawPixmap(r.toRect(), self.pm.scaled(26, 26, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)); p.setClipping(False)
+            p.setPen(QPen(QColor('#22c55e') if self.online else QColor('#475569'), 1.6)); p.setBrush(Qt.BrushStyle.NoBrush); p.drawEllipse(r)
+        else:
+            p.setPen(QPen(QColor('#64748b'), 1.4)); p.setBrush(QColor(255, 255, 255, 22) if not self.underMouse() else QColor(255, 255, 255, 55)); p.drawEllipse(r)
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor('#cbd5e1')); p.drawEllipse(QPointF(15, 11.5), 4.3, 4.3)
+            pp = QPainterPath(); pp.addEllipse(QRectF(7.2, 17.5, 15.6, 14)); p.setClipPath(path); p.drawPath(pp)
+        if self.online: p.setClipping(False); p.setPen(QPen(QColor('#0b1220'), 1.5)); p.setBrush(QColor('#22c55e')); p.drawEllipse(QPointF(24, 24), 3.4, 3.4)
+
+
+def _v39_round_pm(pm, size):
+    out = QPixmap(size, size); out.fill(Qt.GlobalColor.transparent); p = QPainter(out); p.setRenderHint(QPainter.RenderHint.Antialiasing); pt = QPainterPath(); pt.addEllipse(0, 0, size, size); p.setClipPath(pt)
+    s = pm.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation); p.drawPixmap((size - s.width()) // 2, (size - s.height()) // 2, s); p.end(); return out
+
+
+def _v39_initial_pm(size, text):
+    out = QPixmap(size, size); out.fill(Qt.GlobalColor.transparent); p = QPainter(out); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setBrush(QColor('#2563eb')); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(0, 0, size, size)
+    p.setPen(QColor('#ffffff')); p.setFont(QFont('Segoe UI', int(size * 0.38), QFont.Weight.Bold)); p.drawText(QRectF(0, 0, size, size), Qt.AlignmentFlag.AlignCenter, (text or '?')[:1].upper()); p.end(); return out
+
+
+class _V39Menu(QFrame):
+    def __init__(self, main):
+        super().__init__(main, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint); self.main = main; self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False)
+        self.setStyleSheet('_V39Menu{background:#0f172a;border:1px solid #334155;border-radius:14px;}QLabel{background:transparent;color:#e2e8f0;}'
+                           'QPushButton{background:#111c33;color:#e2e8f0;border:1px solid #2b3b55;border-radius:8px;padding:8px 12px;text-align:left;}QPushButton:hover{background:#1a2848;border-color:#3b82f6;}'
+                           'QPushButton#out{background:#7f1d1d;border:1px solid #ef4444;color:#fff;}QPushButton#out:hover{background:#991b1b;}')
+        v = QVBoxLayout(self); v.setContentsMargins(14, 14, 14, 14); v.setSpacing(8); self.setFixedWidth(330)
+        h = QHBoxLayout(); h.setSpacing(12); av = QLabel(); av.setFixedSize(48, 48); self.av = av; h.addWidget(av)
+        t = QVBoxLayout(); t.setSpacing(0); self.nm = QLabel(); self.nm.setStyleSheet('font-weight:800;font-size:11pt;'); self.em = QLabel(); self.em.setStyleSheet('color:#94a3b8;font-size:9pt;'); t.addWidget(self.nm); t.addWidget(self.em); h.addLayout(t, 1); v.addLayout(h)
+        self.st = QLabel(); self.st.setStyleSheet('color:#94a3b8;font-size:8.5pt;'); v.addWidget(self.st)
+        def btn(txt, fn, name=''):
+            b = QPushButton(txt); b.setCursor(Qt.CursorShape.PointingHandCursor)
+            if name: b.setObjectName(name)
+            b.clicked.connect(lambda: (self.close(), fn())); v.addWidget(b); return b
+        self.b_login = btn('G   Se connecter avec Google', lambda: _v39_login(main))
+        self.b_login.setStyleSheet('QPushButton{background:#ffffff;color:#1f2937;border:1px solid #d1d5db;border-radius:8px;padding:10px 12px;font-weight:700;text-align:center;}QPushButton:hover{background:#f3f4f6;}')
+        self.b_cloud = btn('☁  Mes projets dans le cloud…', lambda: _v39_open_cloud(main))
+        self.b_save = btn('⬆  Enregistrer ce projet dans mon compte', lambda: _v39_save_cloud(main, True))
+        self.b_sw = btn('⇄  Changer de compte Google', lambda: _v39_login(main))
+        self.b_out = btn('⏻  Se déconnecter', lambda: _v39_logout(main), 'out')
+    def popup(self, anchor):
+        s = _V39_S; out = not s.logged()
+        for w_ in (self.b_cloud, self.b_save, self.b_sw, self.b_out): w_.setVisible(not out)
+        self.b_login.setVisible(out); self.av.setVisible(not out)
+        if out:
+            self.av.setPixmap(_v39_initial_pm(48, '?') if False else QPixmap()); self.nm.setText('Compte UNO Studio'); self.em.setText('Non connecté'); self.st.setText('Retrouvez vos projets sur votre ordinateur, votre téléphone et UNO Studio Web avec le même compte Google.')
+            self.st.setWordWrap(True); self.adjustSize(); g = anchor.mapToGlobal(QPoint(anchor.width(), 0)); self.move(g.x() - self.width(), g.y() - self.height() - 8); self.show(); return
+        self.st.setWordWrap(True); pm = getattr(self.main, '_v39_pm', None)
+        self.av.setPixmap(_v39_round_pm(pm, 48) if pm is not None else _v39_initial_pm(48, s.name or s.email)); self.nm.setText(s.name or 'Compte Google'); self.em.setText(s.email)
+        cl = getattr(self.main, '_v39_cloud', None); self.st.setText(getattr(self.main, '_v39_sync_text', '') or ('Projet ouvert depuis votre compte — synchronisation automatique' if cl else 'Les projets enregistrés dans le cloud se synchronisent avec UNO Studio Web.'))
+        self.adjustSize(); g = anchor.mapToGlobal(QPoint(anchor.width(), 0)); self.move(g.x() - self.width(), g.y() - self.height() - 8); self.show()
+
+
+def _v39_set_avatar(main):
+    b = getattr(main, '_v39_btn', None)
+    if b is None: return
+    if _V39_S.logged():
+        pm = getattr(main, '_v39_pm', None) or _v39_initial_pm(26, _V39_S.name or _V39_S.email)
+        b.set_state(pm, True, '%s\n%s\nCliquez pour ouvrir le menu du compte' % (_V39_S.name or 'Compte Google', _V39_S.email))
+    else: b.set_state(None, False, 'Compte Google : cliquez pour vous connecter')
+
+
+def _v39_after_login(main, silent=False):
+    def fetch():
+        try: _v39_profile()
+        except Exception: pass
+        return _v39_photo_bytes()
+    def ok(data):
+        pm = QPixmap()
+        main._v39_pm = _v39_round_pm(pm, 26) if data and pm.loadFromData(data) else None; _v39_set_avatar(main)
+        if not silent: main.status('Connecté : %s' % (_V39_S.email or _V39_S.name))
+    _v39_set_avatar(main); _v39_run(fetch, ok, lambda e: None)
+
+
+def _v39_login(main):
+    if not _v39_configured():
+        msg_information(main, 'Connexion Google', 'La connexion Google n’est pas encore activée dans cette version de UNO Studio : les identifiants Firebase ne sont pas intégrés au programme.'); return
+    if getattr(main, '_v39_logging', False): return
+    main._v39_logging = True; cancel = threading.Event()
+    dlg = QProgressDialog('Une page Google s’ouvre dans votre navigateur.\nChoisissez votre compte, puis revenez dans UNO Studio.', 'Annuler', 0, 0, main); dlg.setWindowTitle('Connexion à Google'); dlg.setMinimumDuration(0); dlg.setWindowModality(Qt.WindowModality.WindowModal)
+    dlg.setStyleSheet(_dialog_style()); dlg.canceled.connect(cancel.set); dlg.show()
+    def done_ui(): main._v39_logging = False; dlg.close()
+    def ok(_):
+        done_ui(); main._v39_sync_text = ''; _v39_after_login(main)
+    def err(e):
+        done_ui()
+        if cancel.is_set(): main.status('Connexion annulée.'); return
+        msg_warning(main, 'Connexion Google impossible', _v39_explain(e))
+    old = (_V39_S.uid, _V39_S.refresh_token)
+    _v39_run(lambda: _v39_login_blocking(cancel), ok, err)
+
+
+def _v39_logout(main):
+    _V39_S.clear(); _v39_tok_clear(); main._v39_pm = None; main._v39_cloud = None; main._v39_sync_text = ''; _v39_set_avatar(main); main.status('Déconnecté du compte Google.')
+
+
+def _v39_avatar_click(main):
+    m = getattr(main, '_v39_menu', None) or _V39Menu(main); main._v39_menu = m; m.popup(main._v39_btn)
+
+
+# ---------- configuration ----------
+def _v39_config_dialog(main, first=False):
+    dlg = QDialog(main); dlg.setWindowTitle('Compte Google — configuration'); dlg.setStyleSheet(_dialog_style()); _v36_dark_bg(dlg); dlg.resize(640, 470); c = _v39_cfg()
+    v = QVBoxLayout(dlg); v.setContentsMargins(18, 16, 18, 14); v.setSpacing(8)
+    t = QLabel('Configuration du compte Google'); t.setStyleSheet('font-size:13pt;font-weight:700;'); v.addWidget(t)
+    info = QLabel('UNO Studio utilise le même projet Firebase « uno-studio » que UNO Studio Web : mêmes comptes, mêmes projets.\n\n'
+                  '1. Clé API Firebase : Firebase → Paramètres du projet → Général → « Clé API Web ».\n'
+                  '2. Identifiant client OAuth : Google Cloud → API et services → Identifiants → Créer → ID client OAuth → type « Application de bureau » (nom : UNO Studio Windows). Ajoutez-le aussi dans Firebase : Authentication → Google → « ID client de projets externes ».\n'
+                  '3. Secret client : affiché avec l’identifiant (Google l’exige même pour une application de bureau ; il ne donne accès à aucune donnée).'); info.setWordWrap(True); info.setStyleSheet('color:#94a3b8;'); v.addWidget(info)
+    f = QFormLayout(); a = QLineEdit(c['api_key']); i = QLineEdit(c['client_id']); s = QLineEdit(c['client_secret']); s.setEchoMode(QLineEdit.EchoMode.Password); p = QLineEdit(c.get('project_id', _V39_PROJECT_ID))
+    f.addRow('Clé API Firebase :', a); f.addRow('Identifiant client OAuth :', i); f.addRow('Secret client :', s); f.addRow('Projet Firebase :', p); v.addLayout(f)
+    msg = QLabel(''); msg.setWordWrap(True); v.addWidget(msg); v.addStretch()
+    br = QHBoxLayout(); br.addStretch(); cb = QPushButton('Annuler'); ok = QPushButton('Enregistrer et se connecter' if first else 'Enregistrer'); ok.setObjectName('primary'); br.addWidget(cb); br.addWidget(ok); v.addLayout(br)
+    cb.clicked.connect(dlg.reject)
+    def save():
+        if not a.text().strip() or not i.text().strip(): msg.setStyleSheet('color:#f87171;'); msg.setText('La clé API et l’identifiant client sont obligatoires.'); return
+        if not i.text().strip().endswith('.apps.googleusercontent.com'): msg.setStyleSheet('color:#f87171;'); msg.setText('L’identifiant client doit se terminer par « .apps.googleusercontent.com ».'); return
+        try: _v39_cfg_save({'api_key': a.text().strip(), 'client_id': i.text().strip(), 'client_secret': s.text().strip(), 'project_id': p.text().strip() or _V39_PROJECT_ID})
+        except Exception as e: msg.setStyleSheet('color:#f87171;'); msg.setText('Enregistrement impossible : %s' % e); return
+        dlg.accept()
+    ok.clicked.connect(save)
+    if dlg.exec() == QDialog.DialogCode.Accepted and first and not _V39_S.logged(): QTimer.singleShot(100, lambda: _v39_login(main))
+
+
+# ---------- sauvegarde / ouverture dans le cloud ----------
+def _v39_busy(main, on, text=''):
+    pb = getattr(main, '_v39_pb', None)
+    if pb is None: return
+    pb.setVisible(bool(on))
+    if on and text: main.status(text)
+
+
+def _v39_backup_local(main, pid, proj):
+    try:
+        _V39_BACKUP_DIR.mkdir(parents=True, exist_ok=True); (_V39_BACKUP_DIR / ((pid or 'nouveau') + '.unostudio')).write_text(json.dumps(proj, ensure_ascii=False), encoding='utf-8')
+    except Exception: pass
+
+
+def _v39_conflict(main, retry_overwrite, reload_cloud):
+    box = QMessageBox(main); box.setIcon(QMessageBox.Icon.Warning); box.setWindowTitle('Projet modifié ailleurs'); box.setText('Ce projet a été modifié depuis un autre appareil (téléphone, navigateur…).')
+    box.setInformativeText('Que voulez-vous faire ?'); ow = box.addButton('Écraser avec ma version', QMessageBox.ButtonRole.DestructiveRole); rl = box.addButton('Recharger la version du cloud', QMessageBox.ButtonRole.AcceptRole); box.addButton('Annuler', QMessageBox.ButtonRole.RejectRole)
+    box.exec(); c = box.clickedButton()
+    if c is ow: retry_overwrite()
+    elif c is rl: reload_cloud()
+
+
+def _v39_save_cloud(main, announce=True, silent=False):
+    if not _V39_S.logged(): _v39_login(main); return False
+    if getattr(main, '_v39_pushing', False): main._v39_again = True; return False
+    cl = getattr(main, '_v39_cloud', None) or {}; proj = main.serialize_full(); name = (main.project_name.text() or 'Mon projet').strip(); pid = cl.get('id'); ut = cl.get('updateTime')
+    _v39_backup_local(main, pid, proj); main._v39_pushing = True; main._v39_again = False; _v39_busy(main, True, 'Envoi vers votre compte Google…'); main._v39_sync_text = 'Envoi en cours…'
+    def ok(r):
+        main._v39_pushing = False; _v39_busy(main, False); main._v39_cloud = {'id': r[0], 'updateTime': r[1]}; main._v25_dirty = False; main._v39_sync_text = 'Synchronisé à %s' % datetime.datetime.now().strftime('%H:%M')
+        if announce: main.status('Projet enregistré dans votre compte Google.')
+        if getattr(main, '_v39_again', False): QTimer.singleShot(400, lambda: _v39_save_cloud(main, False, True))
+    def err(e):
+        main._v39_pushing = False; _v39_busy(main, False); t = _v39_explain(e); main._v39_sync_text = 'Non synchronisé : ' + ('conflit' if t == 'conflit' else t)
+        if t == 'conflit':
+            def over():
+                main._v39_cloud = {'id': pid, 'updateTime': ''}; _v39_save_cloud(main, True)
+            _v39_conflict(main, over, lambda: _v39_load_cloud(main, pid)); return
+        if silent: main.status('Cloud : %s Copie de secours conservée sur cet ordinateur.' % t)
+        else: msg_warning(main, 'Enregistrement dans le cloud impossible', t + '\n\nUne copie de secours a été conservée sur cet ordinateur.')
+    _v39_run(lambda: _v39_push_blocking(pid, proj, name, ut), ok, err); return True
+
+
+def _v39_load_cloud(main, pid, name=''):
+    _v39_busy(main, True, 'Ouverture du projet cloud…')
+    def ok(r):
+        _v39_busy(main, False); f, ut = r
+        try: data = _v39_unpack(f.get('data'))
+        except Exception as e: msg_warning(main, 'Ouverture impossible', _v39_explain(e)); return
+        main.restore(data); main.history = []; main.future = []; main.save_history(); main.project_name.setText(f.get('name') or name or 'Projet cloud')
+        main.current_project_path = None; main._v39_cloud = {'id': pid, 'updateTime': ut}; main._v25_dirty = False; main._v39_sync_text = 'Synchronisé à %s' % datetime.datetime.now().strftime('%H:%M')
+        try: main.project_image = data.get('thumbnail', '') or main.project_image
+        except Exception: pass
+        main.status('Projet « %s » ouvert depuis votre compte Google.' % main.project_name.text()); main._update_v18_state() if hasattr(main, '_update_v18_state') else None
+    _v39_run(lambda: _v39_get_blocking(pid), ok, lambda e: (_v39_busy(main, False), msg_warning(main, 'Ouverture impossible', _v39_explain(e))))
+
+
+class V39CloudDialog(QDialog):
+    def __init__(self, main):
+        super().__init__(main); self.main = main; self.setWindowTitle('Mes projets dans le cloud'); self.resize(640, 520); self.setStyleSheet(_dialog_style()); _v36_dark_bg(self)
+        v = QVBoxLayout(self); v.setContentsMargins(16, 14, 16, 12); v.setSpacing(8)
+        h = QHBoxLayout(); t = QLabel('☁  Mes projets (%s)' % (_V39_S.email or 'compte Google')); t.setStyleSheet('font-size:13pt;font-weight:700;'); h.addWidget(t); h.addStretch(); self.rf = QPushButton('↻ Actualiser'); h.addWidget(self.rf); v.addLayout(h)
+        self.lst = QListWidget(); self.lst.setStyleSheet('QListWidget::item{padding:10px;border-radius:8px;}'); v.addWidget(self.lst, 1)
+        self.pb = QProgressBar(); self.pb.setRange(0, 0); self.pb.setFixedHeight(6); self.pb.setTextVisible(False); v.addWidget(self.pb)
+        self.info = QLabel(''); self.info.setWordWrap(True); self.info.setStyleSheet('color:#94a3b8;'); v.addWidget(self.info)
+        br = QHBoxLayout(); self.dl = QPushButton('Supprimer'); self.dl.setObjectName('danger'); self.op = QPushButton('Ouvrir'); self.op.setObjectName('primary'); cl = QPushButton('Fermer'); br.addWidget(self.dl); br.addStretch(); br.addWidget(cl); br.addWidget(self.op); v.addLayout(br)
+        self.rf.clicked.connect(self.load); self.dl.clicked.connect(self.delete); self.op.clicked.connect(self.open_sel); cl.clicked.connect(self.accept); self.lst.itemDoubleClicked.connect(lambda _: self.open_sel()); self.load()
+    def load(self):
+        self.pb.show(); self.info.setText('Chargement…'); self.lst.clear()
+        def ok(rows):
+            self.pb.hide(); self.info.setText('' if rows else 'Aucun projet dans votre compte. Utilisez « Enregistrer » puis « Sur mon compte Google ».')
+            for r in rows:
+                dt = str(r.get('updatedAt', ''))[:16].replace('T', ' '); it = QListWidgetItem('%s\n%s blocs · modifié le %s' % (r.get('name', 'Sans nom'), r.get('nodes', '?'), dt)); it.setData(Qt.ItemDataRole.UserRole, r); self.lst.addItem(it)
+        _v39_run(_v39_list_blocking, ok, lambda e: (self.pb.hide(), self.info.setText(_v39_explain(e))))
+    def _cur(self):
+        it = self.lst.currentItem(); return it.data(Qt.ItemDataRole.UserRole) if it else None
+    def open_sel(self):
+        r = self._cur()
+        if r: self.accept(); _v39_load_cloud(self.main, r['id'], r.get('name', ''))
+    def delete(self):
+        r = self._cur()
+        if not r: return
+        if msg_question(self, 'Supprimer du cloud', 'Supprimer « %s » de votre compte Google ?\nIl disparaîtra aussi de UNO Studio Web.' % r.get('name', '')) != QMessageBox.StandardButton.Yes: return
+        self.pb.show()
+        def ok(_):
+            if (getattr(self.main, '_v39_cloud', None) or {}).get('id') == r['id']: self.main._v39_cloud = None
+            self.load()
+        _v39_run(lambda: _v39_delete_blocking(r['id']), ok, lambda e: (self.pb.hide(), msg_warning(self, 'Suppression impossible', _v39_explain(e))))
+
+
+def _v39_open_cloud(main):
+    if not _V39_S.logged(): _v39_login(main); return
+    V39CloudDialog(main).exec()
+
+
+# ---------- « Enregistrer » : ordinateur ou compte Google ----------
+def _v39_choose_target(main):
+    box = QMessageBox(main); box.setWindowTitle('Enregistrer le projet'); box.setIcon(QMessageBox.Icon.Question); box.setText('Où voulez-vous enregistrer ce projet ?')
+    box.setInformativeText('Compte connecté : %s' % (_V39_S.email or ''))
+    pc = box.addButton('💾  Sur cet ordinateur', QMessageBox.ButtonRole.AcceptRole); cloud = box.addButton('☁  Sur mon compte Google', QMessageBox.ButtonRole.AcceptRole); box.addButton('Annuler', QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(cloud); box.exec(); c = box.clickedButton(); return 'pc' if c is pc else 'cloud' if c is cloud else None
+
+
+_v39_save_prev = Main.save_project
+
+
+def _v39_save_project(self, force_dialog=False):
+    try:
+        if _V39_S.logged() and not getattr(self, '_v39_local_only', False):
+            cl = getattr(self, '_v39_cloud', None)
+            if cl and force_dialog is not True: return _v39_save_cloud(self)
+            ch = _v39_choose_target(self)
+            if ch is None: return
+            if ch == 'cloud':
+                if force_dialog is True: self._v39_cloud = None
+                return _v39_save_cloud(self)
+    except Exception as e: _v21_log('Enregistrer V39 : ' + repr(e))
+    self._v39_local_only = True
+    try: return _v39_save_prev(self, force_dialog)
+    finally: self._v39_local_only = False
+
+
+Main.save_project = _v39_save_project
+_v39_autosave_prev = Main._v25_autosave_now
+
+
+def _v39_autosave(self, force=False):
+    cl = getattr(self, '_v39_cloud', None)
+    if cl and _V39_S.logged():
+        if not (force or getattr(self, '_v25_dirty', False)): return False
+        if not self._v18_prefs.get('autosave', True): return False
+        return _v39_save_cloud(self, False, True)
+    return _v39_autosave_prev(self, force)
+
+
+Main._v25_autosave_now = _v39_autosave
+for _nm in ('new_project', 'open_project_path'):
+    def _mk(nm):
+        prev = getattr(Main, nm)
+        def f(self, *a, **k):
+            self._v39_cloud = None; self._v39_sync_text = ''; return prev(self, *a, **k)
+        return f
+    setattr(Main, _nm, _mk(_nm))
+
+# ---------- installation dans la fenêtre ----------
+_v39_init2_prev = Main.__init__
+
+
+def _v39_main_init2(self, *a, **k):
+    _v39_init2_prev(self, *a, **k)
+    try:
+        self._v39_cloud = None; self._v39_pm = None; self._v39_sync_text = ''
+        sb = self.statusBar(); self._v39_pb = QProgressBar(); self._v39_pb.setRange(0, 0); self._v39_pb.setFixedSize(90, 6); self._v39_pb.setTextVisible(False); self._v39_pb.hide()
+        self._v39_pb.setStyleSheet('QProgressBar{background:#1e293b;border:none;border-radius:3px;}QProgressBar::chunk{background:#3b82f6;border-radius:3px;}'); sb.addPermanentWidget(self._v39_pb)
+        b = _V39Avatar(self); b.clicked.connect(lambda: _v39_avatar_click(self)); sb.addPermanentWidget(b); self._v39_btn = b; _v39_set_avatar(self)
+        rt = _v39_tok_load()
+        if rt and _v39_configured():
+            _V39_S.refresh_token = rt
+            try: _V39_S.uid = json.loads(_V39_SESSION_FILE.read_text(encoding='utf-8')).get('uid', '')
+            except Exception: pass
+            def restore():
+                _v39_refresh(); return True
+            _v39_set_avatar(self)
+            _v39_run(restore, lambda _: _v39_after_login(self, True), lambda e: (_V39_S.clear() if 'expiré' in _v39_explain(e) else None, _v39_set_avatar(self)))
+    except Exception as e: _v21_log('Installation compte Google V39 : ' + repr(e))
+
+
+Main.__init__ = _v39_main_init2
+# =====================================================================
+# V39.1 — corrections : Réorganiser sans croisement, déplacement de la carte, Ctrl+F, défilement du chat
+# =====================================================================
+import itertools as _v39_it
+
+
+def _v39_seg_cross(p1, p2, p3, p4):
+    def o(a, b, c): return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    d1, d2, d3, d4 = o(p3, p4, p1), o(p3, p4, p2), o(p1, p2, p3), o(p1, p2, p4)
+    return d1 * d2 < 0 and d3 * d4 < 0
+
+
+def _v39_seg_rect(p, q, r):
+    """Le segment p-q traverse-t-il le rectangle r (x0,y0,x1,y1) ?"""
+    x0, y0, x1, y1 = r
+    if max(p[0], q[0]) < x0 or min(p[0], q[0]) > x1 or max(p[1], q[1]) < y0 or min(p[1], q[1]) > y1: return False
+    if x0 <= p[0] <= x1 and y0 <= p[1] <= y1: return True
+    if x0 <= q[0] <= x1 and y0 <= q[1] <= y1: return True
+    c = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    return any(_v39_seg_cross(p, q, c[i], c[(i + 1) % 4]) for i in range(4))
+
+
+def _v39_best_rows(nodes, edges, col, row, heights):
+    """Réordonne les lignes pour minimiser croisements de fils et fils qui traversent un bloc."""
+    rows = sorted(set(row.values())); nr = len(rows)
+    if nr <= 1: return row
+    W = 250; GX = 320; GY = 60; ci = {n: i for i, n in enumerate(nodes)}
+    def cost(order):
+        pos = {r: i for i, r in enumerate(order)}; ys = [0.0] * nr; acc = 0.0
+        for i, r in enumerate(order): ys[i] = acc; acc += max(heights[n] for n in nodes if row[n] == r) + GY
+        cy = {n: ys[pos[row[n]]] + heights[n] / 2 for n in nodes}; rect = {n: (col[n] * GX, ys[pos[row[n]]], col[n] * GX + W, ys[pos[row[n]]] + heights[n]) for n in nodes}
+        segs = [(a, b, (col[a] * GX + W, cy[a]), (col[b] * GX, cy[b])) for a, b in edges]; c = 0
+        for i in range(len(segs)):
+            a, b, p, q = segs[i]
+            for n in nodes:
+                if n is a or n is b: continue
+                if col[a] < col[n] < col[b] or (col[n] == col[a] and False):
+                    if _v39_seg_rect(p, q, rect[n]): c += 600
+            c += abs(p[1] - q[1]) * 0.02
+            for j in range(i + 1, len(segs)):
+                a2, b2, p2, q2 = segs[j]
+                if a is a2 or a is b2 or b is a2 or b is b2: continue
+                if _v39_seg_cross(p, q, p2, q2): c += 1000
+        return c
+    base = list(rows)
+    if nr <= 6: best = min(_v39_it.permutations(rows), key=cost)
+    else:
+        import random as _rd
+        rng = _rd.Random(7); best = base; bc = cost(base)
+        starts = [base] + [rng.sample(rows, nr) for _ in range(14)]
+        for st in starts:
+            cur = list(st); cc = cost(cur); imp = True
+            while imp:
+                imp = False
+                for i in range(nr):
+                    for j in range(nr):
+                        if i == j: continue
+                        t = list(cur); v = t.pop(i); t.insert(j, v); tc = cost(t)
+                        if tc < cc - 1e-9: cur, cc, imp = t, tc, True
+            if cc < bc: best, bc = cur, cc
+    rank = {r: i for i, r in enumerate(best)}
+    return {n: rank[row[n]] for n in nodes}
+
+
+def _v39_layout_nodes(self, nodes):
+    S = set(nodes); cv = self.canvas; nodes = list(nodes)
+    kids = {n: [] for n in nodes}
+    for w in cv.wires:
+        a, b = w.a.node, w.b.node
+        if a in S and b in S and a is not b: kids[a].append((getattr(w.a, 'branch', None) or 'out', b))
+    for n in nodes: kids[n].sort(key=lambda t: (0 if t[0] in ('oui', 'out') else 1))
+    hasin = {c for n in nodes for _b, c in kids[n]}
+    roots = sorted([n for n in nodes if n not in hasin], key=lambda n: (n.y(), n.x())) or [min(nodes, key=lambda n: (n.x(), n.y()))]
+    state = {}; back = set()
+    def dfs(n):
+        state[n] = 1
+        for _b, c in kids[n]:
+            if state.get(c) == 1: back.add((n, c))
+            elif c not in state: dfs(c)
+        state[n] = 2
+    for r in roots:
+        if r not in state: dfs(r)
+    for n in sorted(nodes, key=lambda n: (n.x(), n.y())):
+        if n not in state: dfs(n)
+    fw = {n: [c for _b, c in kids[n] if (n, c) not in back] for n in nodes}
+    indeg = {n: 0 for n in nodes}
+    for n in nodes:
+        for c in fw[n]: indeg[c] += 1
+    col = {n: 0 for n in nodes}; q = [n for n in nodes if indeg[n] == 0]
+    while q:
+        n = q.pop(0)
+        for c in fw[n]:
+            col[c] = max(col[c], col[n] + 1); indeg[c] -= 1
+            if indeg[c] == 0: q.append(c)
+    row = {}; top = [-1]
+    def place(n, r):
+        row[n] = r; top[0] = max(top[0], r); first = True
+        for c in fw[n]:
+            if c in row: continue
+            if first: place(c, r); first = False
+            else: place(c, top[0] + 1)
+    for r0 in roots + sorted(nodes, key=lambda n: (n.x(), n.y())):
+        if r0 not in row: place(r0, top[0] + 1)
+    heights = {n: node_height(n.kind) for n in nodes}
+    edges = [(a, c) for a in nodes for c in fw[a]]
+    try: row = _v39_best_rows(nodes, edges, col, row, heights)
+    except Exception as e: _v21_log('Réorganiser V39 : ' + repr(e))
+    nc = max(col.values()) + 1; nr = max(row.values()) + 1
+    colx = [0] * (nc + 1); rowh = [0] * nr
+    for n in nodes: rowh[row[n]] = max(rowh[row[n]], heights[n])
+    for i in range(nc): colx[i + 1] = colx[i] + 320
+    rowy = [0] * (nr + 1)
+    for i in range(nr): rowy[i + 1] = rowy[i] + rowh[i] + 60
+    x0 = min(n.x() for n in nodes); y0 = min(n.y() for n in nodes)
+    pos = {n: (x0 + colx[col[n]], y0 + rowy[row[n]] + (rowh[row[n]] - heights[n]) / 2) for n in nodes}
+    others = [QRectF(n.x(), n.y(), 250, node_height(n.kind)) for n in cv.nodes() if n not in S]
+    for _ in range(8):
+        bx = min(p[0] for p in pos.values()); by = min(p[1] for p in pos.values())
+        bb = QRectF(bx, by, max(p[0] for p in pos.values()) + 250 - bx, max(p[1] for p in pos.values()) + 200 - by)
+        hit = [o for o in others if bb.intersects(o)]
+        if not hit: break
+        dy = max(o.bottom() for o in hit) + 40 - by; pos = {n: (p[0], p[1] + dy) for n, p in pos.items()}
+    for n, (x, y) in pos.items(): n.setPos(x, y)
+    cv.update_wires(); cv.update_scene_bounds()
+    try: cv.update_selection_frame()
+    except Exception: pass
+    self.generate(); self.save_history()
+    self.status('%d blocs réorganisés (de gauche à droite, branches sans croisement).' % len(nodes))
+
+
+_v36_layout_nodes = _v39_layout_nodes
+Main._v36_layout_nodes = _v39_layout_nodes
+
+# ---------- déplacement de la carte : double-clic maintenu (détecté aussi à l'appui) ----------
+_v39_press_prev = Canvas.mousePressEvent
+_v39_dbl_prev2 = Canvas.mouseDoubleClickEvent
+
+
+def _v39_pan_start(self, e):
+    self._v38_pan = e.position().toPoint(); self._v291_auto = False; self._v39_last_blank = None
+    self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor); e.accept()
+
+
+def _v39_cv_press(self, e):
+    try:
+        if e.button() == Qt.MouseButton.LeftButton:
+            pos = e.position().toPoint(); lb = getattr(self, '_v39_last_blank', None)
+            if _v38_is_blank(self, pos) and lb and time.time() - lb[0] < 0.55 and (lb[1] - pos).manhattanLength() < 12:
+                _v39_pan_start(self, e); return
+    except Exception as ex: _v21_log('Carte V39 : ' + repr(ex))
+    return _v39_press_prev(self, e)
+
+
+def _v39_cv_release2(self, e):
+    try:
+        if e.button() == Qt.MouseButton.LeftButton and getattr(self, '_v38_pan', None) is None:
+            pos = e.position().toPoint(); self._v39_last_blank = (time.time(), pos) if _v38_is_blank(self, pos) else None
+    except Exception: pass
+    return _v38_cv_release(self, e)
+
+
+def _v39_cv_dbl(self, e):
+    try:
+        if e.button() == Qt.MouseButton.LeftButton and _v38_is_blank(self, e.position().toPoint()):
+            _v39_pan_start(self, e); return
+    except Exception as ex: _v21_log('Carte V39 : ' + repr(ex))
+    return _v39_dbl_prev2(self, e)
+
+
+Canvas.mousePressEvent = _v39_cv_press; Canvas.mouseReleaseEvent = _v39_cv_release2; Canvas.mouseDoubleClickEvent = _v39_cv_dbl
+
+# ---------- Ctrl+F / Ctrl+H / Ctrl+G / F3 dans les éditeurs de code ----------
+class _V39KeyFilter(QObject):
+    def __init__(self, ed): super().__init__(ed); self.ed = ed
+    def eventFilter(self, o, e):
+        t = e.type()
+        if t not in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress): return False
+        k = e.key(); m = e.modifiers(); ctrl = bool(m & Qt.KeyboardModifier.ControlModifier); fb = getattr(self.ed, '_v37_find', None)
+        act = None
+        if fb is not None:
+            if ctrl and k == Qt.Key.Key_F and not (m & Qt.KeyboardModifier.ShiftModifier): act = lambda: fb.open_bar(False)
+            elif ctrl and k == Qt.Key.Key_H: act = lambda: fb.open_bar(True)
+            elif k == Qt.Key.Key_F3: act = lambda: fb.step(-1 if m & Qt.KeyboardModifier.ShiftModifier else 1)
+            elif ctrl and k == Qt.Key.Key_G: act = lambda: _v37_goto_line(self.ed)
+        if act is None: return False
+        if t == QEvent.Type.ShortcutOverride: e.accept(); return True
+        act(); return True
+
+
+_v39_setup_prev = _v37_setup_editor
+
+
+def _v37_setup_editor(main, ed, perso):
+    _v39_setup_prev(main, ed, perso)
+    try:
+        if not hasattr(ed, '_v39_kf'): ed._v39_kf = _V39KeyFilter(ed); ed.installEventFilter(ed._v39_kf)
+    except Exception as e: _v21_log('Ctrl+F V39 : ' + repr(e))
+
+# ---------- fil de discussion : touches Fin / Début / PgHaut / PgBas / ↑ / ↓ ----------
+class _V39ChatKeys(QObject):
+    def __init__(self, panel): super().__init__(panel); self.panel = panel
+    def _in_panel(self, w):
+        while w is not None:
+            if w is self.panel: return True
+            w = w.parentWidget()
+        return False
+    def eventFilter(self, o, e):
+        if e.type() != QEvent.Type.KeyPress: return False
+        try:
+            p = self.panel
+            if not p.isVisible(): return False
+            fw = QApplication.focusWidget(); k = e.key(); ctrl = bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier)
+            if e.modifiers() & (Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ShiftModifier): return False
+            sb = p.chat_scroll.verticalScrollBar(); inp = isinstance(fw, (QPlainTextEdit, QTextEdit, QLineEdit))
+            over = p.chat_scroll.underMouse()
+            if inp:
+                if not self._in_panel(fw) or fw is not getattr(p, 'input', None): return False
+                empty = not fw.toPlainText().strip() if hasattr(fw, 'toPlainText') else not fw.text().strip()
+                ok = (ctrl and k in (Qt.Key.Key_End, Qt.Key.Key_Home)) or k in (Qt.Key.Key_PageUp, Qt.Key.Key_PageDown) or (empty and k in (Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_End, Qt.Key.Key_Home))
+                if not ok: return False
+            elif not (self._in_panel(fw) or over): return False
+            elif isinstance(fw, QComboBox) or isinstance(fw, QAbstractButton) and k in (Qt.Key.Key_Up, Qt.Key.Key_Down) and False: return False
+            if k == Qt.Key.Key_End: sb.setValue(sb.maximum())
+            elif k == Qt.Key.Key_Home: sb.setValue(sb.minimum())
+            elif k == Qt.Key.Key_PageDown: sb.setValue(sb.value() + int(sb.pageStep() * 0.9))
+            elif k == Qt.Key.Key_PageUp: sb.setValue(sb.value() - int(sb.pageStep() * 0.9))
+            elif k == Qt.Key.Key_Down: sb.setValue(sb.value() + 80)
+            elif k == Qt.Key.Key_Up: sb.setValue(sb.value() - 80)
+            else: return False
+            return True
+        except Exception: return False
+
+
+_v39_init3_prev = Main.__init__
+
+
+def _v39_main_init3(self, *a, **k):
+    _v39_init3_prev(self, *a, **k)
+    try:
+        self._v39_chat_keys = _V39ChatKeys(self.ai_panel); QApplication.instance().installEventFilter(self._v39_chat_keys)
+        self.ai_panel.chat_scroll.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+    except Exception as e: _v21_log('Touches du fil V39 : ' + repr(e))
+
+
+Main.__init__ = _v39_main_init3
+
+
+# c0
+# =====================================================================
+# V40
+# =====================================================================
+from PySide6.QtCore import QStringListModel
+import json as _v40_json
+_V39_EMBEDDED.update({
+    'project_id': 'uno-studio', 'region': 'europe-west9',
+    'api_key': 'AIzaSyAdVAL1f_aIxFkNrzQn4Qxp43aRyEQOCZQ',
+    'client_id': '190778208413-nmc6f1o1fr2j3iilac92adeo4upvqc7i.apps.googleusercontent.com',
+    'client_secret': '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',
+})
+
+# ---------- 1. Bouton « Continuer » ----------
+_V40_CONT_PROMPT = ('Continue ta réponse précédente exactement là où elle s’est arrêtée, sans répéter ce qui est déjà écrit, '
+                    'sans introduction ni conclusion de remplacement : écris seulement la suite, en reprenant au milieu de la phrase si nécessaire. '
+                    'Si un bloc de code ou une balise [UNO_...] était ouvert, continue-le puis ferme-le.')
+
+
+def _v40_merge_text(old, new):
+    new = new.lstrip('\n') if old.endswith('\n') else new
+    for k in range(min(len(old), len(new), 240), 11, -1):
+        if old.endswith(new[:k]): return old + new[k:]
+    return old + new
+
+
+_v40_append_prev = AIPanel.append_message
+
+
+def _v40_append_message(self, role, text):
+    if getattr(self, '_v40_merge', False) and role == 'assistant' and getattr(self, '_request_text', '') == _V40_CONT_PROMPT:
+        self._v40_merge = False
+        s = self.current_session_obj()
+        if s and s.get('messages') and s['messages'][-1].get('role') == 'assistant':
+            m = s['messages'][-1]; m['text'] = _v40_merge_text(m.get('text', ''), text); m['time'] = time.time(); s['updated'] = time.time()
+            self.last_assistant_text = m['text']; self.save_ai_data(); self.load_conversation(); return
+    return _v40_append_prev(self, role, text)
+
+
+def _v40_continue(self):
+    if self._request_busy or not self.current: return
+    s = self.current_session_obj()
+    if not s or not s.get('messages') or s['messages'][-1].get('role') != 'assistant': return
+    self._v40_merge = True
+    self.send_prompt(_V40_CONT_PROMPT, False)
+    self._v40_update_continue()
+
+
+def _v40_update_continue(self):
+    try:
+        b = self._v40_cont_btn; s = self.current_session_obj()
+        ok = bool(self.current and s and s.get('messages') and s['messages'][-1].get('role') == 'assistant' and not self._request_busy)
+        b.setVisible(ok)
+    except Exception: pass
+
+
+_v40_failed_prev = AIPanel._on_response_failed
+
+
+def _v40_failed(self, e, name):
+    self._v40_merge = False
+    _v40_failed_prev(self, e, name)
+    self._v40_update_continue()
+
+
+_v40_resp_prev = AIPanel._on_response_ready
+
+
+def _v40_resp(self, answer, name):
+    _v40_resp_prev(self, answer, name)
+    QTimer.singleShot(700, self._v40_update_continue)
+
+
+_v40_load_prev = AIPanel.load_conversation
+
+
+def _v40_load(self):
+    _v40_load_prev(self); self._v40_update_continue()
+
+
+_v40_sync_prev = AIPanel._sync_send_state
+
+
+def _v40_sync(self):
+    _v40_sync_prev(self); self._v40_update_continue()
+
+
+_v40_ai_init_prev = AIPanel.__init__
+
+
+def _v40_ai_init(self, *a, **k):
+    _v40_ai_init_prev(self, *a, **k)
+    self._v40_merge = False
+    try:
+        b = QPushButton('⏩ Continuer'); b.setToolTip('Demander à l’IA de poursuivre sa dernière réponse : la suite est fusionnée avec le texte actuel')
+        b.setCursor(Qt.CursorShape.PointingHandCursor); b.clicked.connect(self._v40_continue); b.hide(); self._v40_cont_btn = b
+        lay = self.retry_btn.parentWidget().layout() if self.retry_btn.parentWidget() else None
+        placed = False
+        def find(l):
+            for i in range(l.count()):
+                it = l.itemAt(i); sub = it.layout()
+                if sub is not None:
+                    if sub.indexOf(self.retry_btn) >= 0: return sub
+                    r = find(sub)
+                    if r is not None: return r
+            return None
+        host = find(lay) if lay is not None else None
+        if host is not None: host.insertWidget(host.indexOf(self.retry_btn) + 1, b); placed = True
+        if not placed: raise RuntimeError('rangée introuvable')
+        b.setStyleSheet(self.retry_btn.styleSheet())
+    except Exception as ex:
+        _v21_log('Bouton Continuer V40 : ' + repr(ex)); self._v40_cont_btn = QPushButton(self)
+        self._v40_cont_btn.hide()
+
+
+AIPanel.append_message = _v40_append_message; AIPanel._v40_continue = _v40_continue; AIPanel._v40_update_continue = _v40_update_continue
+AIPanel._on_response_failed = _v40_failed; AIPanel._on_response_ready = _v40_resp; AIPanel.load_conversation = _v40_load
+AIPanel._sync_send_state = _v40_sync; AIPanel.__init__ = _v40_ai_init
+
+# ---------- 2. L'IA connaît toutes les possibilités d'affichage ----------
+_V40_DISPLAY_HELP = ('POSSIBILITÉS D’AFFICHAGE dans ce chat (utilise-les quand elles aident, sinon écris simplement) : '
+    '1) Markdown : titres (#), **gras**, *italique*, listes à puces ou numérotées, tableaux Markdown (| A | B |), liens, citations (>), ligne de séparation. '
+    '2) Blocs de code avec langage : ```cpp … ``` (Arduino/C++), ```python …```, ```json …``` ; l’utilisateur peut les copier d’un clic. '
+    '3) Questionnaire cliquable [UNO_QCM]{…}[/UNO_QCM] (décrit plus haut) pour poser des questions à choix. '
+    '4) Proposition de modification du projet [UNO_PROPOSAL] (blocs à ajouter / modifier, décrite plus haut) : l’utilisateur la valide ou la refuse. '
+    '5) Fichiers à télécharger [UNO_FICHIER nom="…"]…[/UNO_FICHIER] (TXT, PDF, ZIP, DOCX, XLSX, CSV, INO, SVG, PNG…). '
+    '6) Cartes visuelles [UNO_VISUEL]{…}[/UNO_VISUEL] : étapes, flèches, blocs, listes, étiquettes, tableaux, graphiques en barres ou en courbe, SVG, liens de téléchargement, badge de statut. '
+    '7) Pièces jointes envoyées par l’utilisateur (images, fichiers) : tu les reçois et tu peux les analyser. '
+    'Un message peut combiner plusieurs de ces éléments (texte + carte + fichier), mais un seul questionnaire et une seule carte par message. '
+    'Quand la réponse est longue, structure-la avec des titres et des listes ; l’utilisateur peut cliquer sur « Continuer » si elle est coupée.')
+_v40_bc_prev = _v35_build_context
+
+
+def _v40_build_context(self):
+    return _v40_bc_prev(self) + '\n\n' + _V40_DISPLAY_HELP
+
+
+_v35_build_context = _v40_build_context; AIPanel.build_context = _v40_build_context
+
+# ---------- 3. Pied de page : IA (API) et modèle cliquables séparément ----------
+def _v40_foot_press(self, e):
+    if e.button() != Qt.MouseButton.LeftButton: return QLabel.mousePressEvent(self, e)
+    panel = getattr(self, '_v40_panel', None); t = self.text()
+    if panel is None or ' · ' not in t: self.clicked.emit(); return
+    prov, _s, mdl = t.partition(' · ')
+    fm = self.fontMetrics(); wp = fm.horizontalAdvance(prov); wt = fm.horizontalAdvance(t)
+    al = self.alignment(); x = e.position().x()
+    start = 0 if (al & Qt.AlignmentFlag.AlignLeft) else (self.width() - wt if (al & Qt.AlignmentFlag.AlignRight) else (self.width() - wt) / 2)
+    if x <= start + wp + fm.horizontalAdvance(' · ') / 2: panel._v40_provider_menu()
+    else: self.clicked.emit()
+
+
+_V34ModelLabel.mousePressEvent = _v40_foot_press
+
+
+def _v40_provider_menu(self):
+    menu = QMenu(self); h = QAction('IA (API) utilisée pour la réponse', menu); h.setEnabled(False); menu.addAction(h)
+    try: names = list(self.valid_names())
+    except Exception: names = []
+    if not names: names = [n for n in self.all_names()]
+    for n in names:
+        a = QAction(self.display_name(n), menu); a.setCheckable(True); a.setChecked(n == self.current)
+        a.triggered.connect(lambda _=False, nn=n: self.select_provider(nn)); menu.addAction(a)
+    menu.addSeparator(); a = QAction('Paramètres de l’IA…', menu); a.triggered.connect(self.open_settings); menu.addAction(a)
+    self._v40_last_menu = menu
+    lab = self._v33_model
+    menu.exec(lab.mapToGlobal(QPoint(lab.width(), 0)) - QPoint(menu.sizeHint().width(), menu.sizeHint().height()))
+
+
+_v40_ai_init2_prev = AIPanel.__init__
+
+
+def _v40_ai_init2(self, *a, **k):
+    _v40_ai_init2_prev(self, *a, **k)
+    try:
+        self._v33_model._v40_panel = self
+        self._v33_model.setToolTip('Clic sur le nom de l’IA : choisir l’API utilisée pour répondre.\nClic sur le modèle : changer de modèle.')
+    except Exception as ex: _v21_log('Pied IA V40 : ' + repr(ex))
+
+
+AIPanel._v40_provider_menu = _v40_provider_menu; AIPanel.__init__ = _v40_ai_init2
+
+# ---------- 4. Copier / couper / coller / tout sélectionner sur le logigramme ----------
+_V40_CLIP = 'UNOSTUDIO_BLOCS:'
+
+
+def _v40_text_focus():
+    w = QApplication.focusWidget()
+    return w if isinstance(w, (QLineEdit, QTextEdit, QPlainTextEdit)) else None
+
+
+def _v40_copy(self, cut=False):
+    w = _v40_text_focus()
+    if w is not None:
+        (w.cut if cut and not w.isReadOnly() else w.copy)(); return
+    sel = self.canvas.selected_nodes()
+    if not sel: return
+    sel = sorted(sel, key=lambda n: (n.y(), n.x())); idx = {n: i for i, n in enumerate(sel)}
+    nodes = [{'title': n.title, 'kind': n.kind, 'cat': n.cat, 'params': n.p, 'code': n.code, 'color': n.custom_color, 'x': n.x(), 'y': n.y()} for n in sel]
+    con = [{'a': idx[w.a.node], 'b': idx[w.b.node], 'branch': w.a.branch or 'out'} for w in self.canvas.wires if w.a.node in idx and w.b.node in idx]
+    QApplication.clipboard().setText(_V40_CLIP + _v40_json.dumps({'nodes': nodes, 'connections': con}, ensure_ascii=False, default=str))
+    self._v40_paste_n = 0
+    self.status('%d bloc(s) %s.' % (len(sel), 'coupé(s)' if cut else 'copié(s)'))
+    if cut:
+        for n in sel: self.canvas.remove_node(n); self.canvas.scene.removeItem(n)
+        try: self.canvas.update_wires(); self.canvas.update_selection_frame()
+        except Exception: pass
+        self.generate(); self.save_history()
+
+
+def _v40_cut(self): _v40_copy(self, True)
+
+
+def _v40_paste(self):
+    w = _v40_text_focus()
+    if w is not None:
+        if not w.isReadOnly(): w.paste()
+        return
+    t = QApplication.clipboard().text()
+    if not t.startswith(_V40_CLIP): return
+    try: d = _v40_json.loads(t[len(_V40_CLIP):])
+    except Exception: return
+    self._v40_paste_n = getattr(self, '_v40_paste_n', 0) + 1; off = 40 * self._v40_paste_n
+    new = []
+    for nd in d.get('nodes', []):
+        new.append(self.canvas.add_node(nd['title'], nd['kind'], nd.get('cat', ''), dict(nd.get('params') or {}), nd.get('code', ''), pos=(nd['x'] + off, nd['y'] + off), color=nd.get('color')))
+    for c in d.get('connections', []):
+        try: self.canvas.connect(new[c['a']], new[c['b']], c.get('branch') if c.get('branch') != 'out' else None)
+        except Exception as ex: _v21_log('Collage V40 : ' + repr(ex))
+    self._v31_select_nodes(new); self.generate(); self.save_history()
+    self.status('%d bloc(s) collé(s).' % len(new))
+
+
+def _v40_selall(self):
+    w = _v40_text_focus()
+    if w is not None: w.selectAll(); return
+    self._v31_select_all()
+
+
+Main._v40_copy = _v40_copy; Main._v40_cut = _v40_cut; Main._v40_paste = _v40_paste; Main._v40_selall = _v40_selall
+_v40_sc_prev = Main._v31_sc_defs
+
+
+def _v40_sc_defs(self):
+    return _v40_sc_prev(self) + [
+        ('selall2', 'Tout sélectionner (blocs)', 'Ctrl+A', self._v40_selall), ('copyb', 'Copier les blocs', 'Ctrl+C', self._v40_copy),
+        ('cutb', 'Couper les blocs', 'Ctrl+X', self._v40_cut), ('pasteb', 'Coller les blocs', 'Ctrl+V', self._v40_paste)]
+
+
+Main._v31_sc_defs = _v40_sc_defs
+
+# ---------- 5. Gestes à deux doigts (écran tactile / pavé tactile) ----------
+_v40_cv_init_prev = Canvas.__init__
+
+
+def _v40_cv_init(self, *a, **k):
+    _v40_cv_init_prev(self, *a, **k)
+    self._v40_touch = None
+    try:
+        self.viewport().setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, True); self.grabGesture(Qt.GestureType.PinchGesture)
+    except Exception: pass
+
+
+def _v40_zoom(self, f):
+    cur = self.transform().m11(); f = max(0.15 / cur, min(4.0 / cur, f))
+    self.scale(f, f)
+
+
+def _v40_pan(self, dx, dy):
+    h = self.horizontalScrollBar(); v = self.verticalScrollBar(); h.setValue(h.value() - int(dx)); v.setValue(v.value() - int(dy)); self.viewport().update()
+
+
+_v40_vp_prev = Canvas.viewportEvent
+
+
+def _v40_viewport_event(self, e):
+    t = e.type()
+    if t in (QEvent.Type.TouchBegin, QEvent.Type.TouchUpdate, QEvent.Type.TouchEnd):
+        pts = e.points() if hasattr(e, 'points') else []
+        if len(pts) >= 2:
+            p0, p1 = pts[0], pts[1]; c = (p0.position() + p1.position()) / 2; d = (p0.position() - p1.position()); dist = max(1.0, (d.x() ** 2 + d.y() ** 2) ** .5)
+            st = self._v40_touch
+            if st is not None and t == QEvent.Type.TouchUpdate:
+                _v40_pan(self, c.x() - st[0].x(), c.y() - st[0].y())
+                if abs(dist / st[1] - 1) > 0.01: _v40_zoom(self, dist / st[1])
+            self._v40_touch = (c, dist); e.accept(); return True
+        self._v40_touch = None
+        if t == QEvent.Type.TouchEnd: return True
+        return t in (QEvent.Type.TouchBegin, QEvent.Type.TouchUpdate) and False
+    if t == QEvent.Type.NativeGesture:
+        gt = e.gestureType()
+        if gt == Qt.NativeGestureType.ZoomNativeGesture: _v40_zoom(self, 1.0 + e.value()); return True
+        if gt == Qt.NativeGestureType.PanNativeGesture: return True
+    return _v40_vp_prev(self, e)
+
+
+def _v40_wheel(self, e):
+    pd = e.pixelDelta(); ctrl = bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier)
+    if ctrl:
+        _v40_zoom(self, 1.15 if e.angleDelta().y() > 0 else .87); e.accept(); return
+    if (not pd.isNull()) or e.phase() != Qt.ScrollPhase.NoScrollPhase:
+        d = pd if not pd.isNull() else e.angleDelta() / 3
+        _v40_pan(self, d.x(), d.y()); e.accept(); return
+    if e.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+        _v40_pan(self, e.angleDelta().y(), 0); e.accept(); return
+    QGraphicsView.wheelEvent(self, e); self.viewport().update()
+
+
+Canvas.__init__ = _v40_cv_init; Canvas.viewportEvent = _v40_viewport_event; Canvas.wheelEvent = _v40_wheel
+
+# ---------- 6. Autocomplétion enrichie : variables du programme + aide des fonctions ----------
+import re as _v40_re
+_V40_SIGS = {
+    'pinMode': 'pinMode(broche, mode) — mode : INPUT, OUTPUT ou INPUT_PULLUP', 'digitalWrite': 'digitalWrite(broche, valeur) — valeur : HIGH ou LOW',
+    'digitalRead': 'int digitalRead(broche) — lit HIGH ou LOW', 'analogRead': 'int analogRead(broche) — lit 0 à 1023 (A0…A5)',
+    'analogWrite': 'analogWrite(broche, valeur) — PWM 0 à 255 (broches ~)', 'delay': 'delay(ms) — attend en millisecondes',
+    'delayMicroseconds': 'delayMicroseconds(µs) — attend en microsecondes', 'millis': 'unsigned long millis() — ms depuis le démarrage',
+    'micros': 'unsigned long micros() — µs depuis le démarrage', 'map': 'long map(valeur, deMin, deMax, versMin, versMax)',
+    'constrain': 'constrain(x, min, max) — limite x entre min et max', 'tone': 'tone(broche, fréquence[, durée])', 'noTone': 'noTone(broche)',
+    'pulseIn': 'unsigned long pulseIn(broche, état[, timeout])', 'random': 'long random([min,] max)', 'randomSeed': 'randomSeed(graine)',
+    'abs': 'abs(x)', 'min': 'min(a, b)', 'max': 'max(a, b)', 'sqrt': 'sqrt(x)', 'pow': 'pow(base, exposant)',
+    'attachInterrupt': 'attachInterrupt(digitalPinToInterrupt(broche), fonction, mode)', 'shiftOut': 'shiftOut(data, horloge, ordre, valeur)',
+    'begin': 'begin(...) — initialise l’objet (ex. Serial.begin(9600))', 'println': 'println(valeur) — écrit puis retour à la ligne',
+    'print': 'print(valeur) — écrit sans retour à la ligne', 'available': 'int available() — octets disponibles à lire',
+    'read': 'read() — lit un octet / une valeur', 'write': 'write(valeur) — envoie un octet / une valeur', 'attach': 'attach(broche) — attache le servo',
+    'parseInt': 'long parseInt() — lit un entier', 'readStringUntil': 'String readStringUntil(caractère)',
+}
+
+
+def _v40_words_of(ed):
+    try: txt = ed.toPlainText()
+    except Exception: return []
+    return sorted(set(w for w in _v40_re.findall(r'[A-Za-z_][A-Za-z0-9_]{2,}', txt)))
+
+
+def _v40_refresh_comp(ed):
+    comp = _v38_completer(ed); words = set(_V38_WORDS) | set(_V40_SIGS) | set(_v40_words_of(ed))
+    sig = tuple(sorted(words))
+    if getattr(ed, '_v40_sig', None) != sig:
+        ed._v40_sig = sig; comp.setModel(QStringListModel(sorted(words), comp))
+
+
+_v40_key_prev = V35CodeEditor.keyPressEvent
+
+
+def _v40_key(self, e):
+    try:
+        if e.text() and (e.text().isalnum() or e.text() in '_.') or (e.modifiers() & Qt.KeyboardModifier.ControlModifier and e.key() == Qt.Key.Key_Space):
+            _v40_refresh_comp(self)
+    except Exception: pass
+    _v40_key_prev(self, e)
+    try:
+        if e.text() == '(':
+            c = self.textCursor(); c.movePosition(QTextCursor.MoveOperation.Left); c.select(QTextCursor.SelectionType.WordUnderCursor)
+            c2 = self.textCursor(); c2.setPosition(max(0, c2.position() - 1)); c2.select(QTextCursor.SelectionType.WordUnderCursor)
+            w = c2.selectedText(); tip = _V40_SIGS.get(w)
+            if tip: QToolTip.showText(self.mapToGlobal(self.cursorRect().bottomLeft()), tip, self)
+    except Exception: pass
+
+
+V35CodeEditor.keyPressEvent = _v40_key
+_v40_ev_prev = V35CodeEditor.event
+
+
+def _v40_ev(self, e):
+    if e.type() == QEvent.Type.ToolTip:
+        try:
+            c = self.cursorForPosition(e.pos()); c.select(QTextCursor.SelectionType.WordUnderCursor); w = c.selectedText()
+            if w in _V40_SIGS: QToolTip.showText(e.globalPos(), _V40_SIGS[w], self); return True
+        except Exception: pass
+        QToolTip.hideText(); return True
+    return _v40_ev_prev(self, e)
+
+
+V35CodeEditor.event = _v40_ev
+
+# ---------- 7. Démarrage plus rapide : la feuille de style globale n'est appliquée qu'une fois ----------
+_v40_boot_prev = Main.__init__
+
+
+def _v40_boot_init(self, *a, **k):
+    app = QApplication.instance(); st = {'pending': None, 'boot': True}
+    real_set = app.setStyleSheet; real_get = app.styleSheet
+    def fget():
+        return st['pending'] if st['pending'] is not None else real_get()
+    def fset(css):
+        if st['boot']: st['pending'] = css; return
+        if css == real_get() and st['pending'] is None: return
+        st['pending'] = css
+        if not st.get('t'):
+            st['t'] = True; QTimer.singleShot(250, apply_later)
+    def apply_later():
+        st['t'] = False; p = st['pending']; st['pending'] = None
+        if p is not None and p != real_get(): real_set(p)
+    def flush():
+        st['boot'] = False
+        if st['pending'] is not None and st['pending'] != real_get(): real_set(st['pending'])
+        st['pending'] = None
+    app.setStyleSheet = fset; app.styleSheet = fget
+    try: _v40_boot_prev(self, *a, **k)
+    finally: flush()
+
+
+Main.__init__ = _v40_boot_init
+
+_v40_cv_press_prev = Canvas.mousePressEvent
+
+
+def _v40_cv_press2(self, e):
+    try: self.setFocus(Qt.FocusReason.MouseFocusReason)
+    except Exception: pass
+    _v40_cv_press_prev(self, e)
+
+
+Canvas.mousePressEvent = _v40_cv_press2
 
 
 
